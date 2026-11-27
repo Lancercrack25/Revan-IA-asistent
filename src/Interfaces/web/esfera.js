@@ -49,8 +49,13 @@ function inicializarEsfera() {
         posOriginales: geometriaEsfera.attributes.position.clone()
     };
 
+    // Color por vértice: permite que una onda de luz recorra la malla
+    geometriaEsfera.setAttribute("color", new THREE.BufferAttribute(
+        new Float32Array(geometriaEsfera.attributes.position.count * 3).fill(1), 3));
+
     const matLineas = new THREE.MeshBasicMaterial({
         color: colorObjetivo,
+        vertexColors: true,
         wireframe: true,
         transparent: true,
         opacity: 0.42
@@ -86,6 +91,8 @@ function inicializarEsfera() {
     crearAnillosOrbitales();
     crearSistemaExplosion();
     generarPolvoCosmico();
+    crearNucleoEpico();
+    secuenciaArranque();
 
     window.addEventListener('resize', enRedimension, false);
     bucleAnimacion();
@@ -541,7 +548,7 @@ const M = window.Motion || null;
 const REDUCIR_MOVIMIENTO = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // Valores que Motion anima y el bucle de Three.js lee en cada frame
-const fx = { carga: 0, sacudida: 0, camZ: 8.2, fov: 42, ojos: 1, boca: 1, springExterno: false };
+const fx = { carga: 0, sacudida: 0, camZ: 8.2, fov: 42, ojos: 1, boca: 1, springExterno: false, intro: 0, golpe: 1 };
 let animsFx = [];
 let timersFx = [];
 
@@ -600,14 +607,17 @@ function mostrarTitulo(texto, subtitulo, color) {
 }
 
 function destelloPantalla(opacidad, duracion) {
-    animarDom(capaFx("fx-flash"), { opacity: [opacidad, 0] }, { duration: duracion, ease: "easeOut" });
+    const el = capaFx("fx-flash");
+    if (el && M) M.animate(el, { opacity: [opacidad, 0] }, { duration: duracion, ease: "easeOut" });
 }
 
-function ondaExpansiva(color) {
+function ondaExpansiva(color, intensidad, escalaFinal) {
     const el = capaFx("fx-shockwave");
-    if (!el) return;
+    if (!el || !M) return;
     el.style.borderColor = color;
-    animarDom(el, { scale: [0.05, 5], opacity: [0.95, 0] }, { duration: 1.25, ease: salidaSuave });
+    el.style.color = color;
+    const alfa = 0.95 * (intensidad == null ? 1 : intensidad);
+    M.animate(el, { scale: [0.05, escalaFinal || 5], opacity: [alfa, 0] }, { duration: 1.25, ease: salidaSuave });
 }
 
 function viñeta(color, hasta, duracion) {
@@ -715,6 +725,191 @@ function ocultarVerdaderaForma() {
 }
 
 
+// =====================================================================
+//  NÚCLEO NEURONAL ÉPICO (esfera en reposo)
+//  Halo volumétrico, borde fresnel, pulsos de luz por la malla,
+//  arcos sinápticos, campos orbitales y reacción a cada estado.
+// =====================================================================
+let haloNucleo, cascaraFresnel, arcosSinapticos, animGolpe = null;
+let campoOrbital = [];
+let ultimoRipple = 0;
+const NUM_ARCOS = 24;
+const SEG_ARCO = 3;
+let vidaArcos = new Float32Array(NUM_ARCOS);
+let vidaMaxArcos = new Float32Array(NUM_ARCOS);
+
+function crearNucleoEpico() {
+    // 1. Halo de luz detrás de todo (textura radial dibujada en un canvas)
+    const lienzo = document.createElement("canvas");
+    lienzo.width = lienzo.height = 256;
+    const ctx = lienzo.getContext("2d");
+    const grad = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+    grad.addColorStop(0, "rgba(255,255,255,0.9)");
+    grad.addColorStop(0.25, "rgba(255,255,255,0.35)");
+    grad.addColorStop(0.6, "rgba(255,255,255,0.08)");
+    grad.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
+    haloNucleo = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: new THREE.CanvasTexture(lienzo), color: colorObjetivo.clone(), transparent: true,
+        opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false
+    }));
+    haloNucleo.scale.set(10.5, 10.5, 1);
+    haloNucleo.position.z = -1;
+    escena.add(haloNucleo);
+
+    // 2. Cáscara fresnel: el borde de la esfera brilla como una atmósfera
+    cascaraFresnel = new THREE.Mesh(
+        new THREE.SphereGeometry(2.2, 48, 32),
+        new THREE.ShaderMaterial({
+            uniforms: { uColor: { value: colorObjetivo.clone() }, uInt: { value: 1.0 } },
+            vertexShader: "varying vec3 vN; void main(){ vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+            fragmentShader: "uniform vec3 uColor; uniform float uInt; varying vec3 vN; void main(){ float r = pow(1.0 - abs(dot(normalize(vN), vec3(0.0, 0.0, 1.0))), 2.6); gl_FragColor = vec4(uColor * r * 1.8 * uInt, r * uInt); }",
+            transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
+        })
+    );
+    escena.add(cascaraFresnel);
+
+    // 3. Campos orbitales: tres bandas de partículas girando a distinta velocidad
+    [
+        { n: 500, r0: 2.7, r1: 3.3, tam: 0.040, vel: 0.0022, tilt: 0.35 },
+        { n: 420, r0: 3.4, r1: 4.2, tam: 0.032, vel: -0.0014, tilt: -0.5 },
+        { n: 300, r0: 4.3, r1: 5.4, tam: 0.026, vel: 0.0009, tilt: 0.9 }
+    ].forEach(cfg => {
+        const pos = new Float32Array(cfg.n * 3);
+        for (let i = 0; i < cfg.n; i++) {
+            const r = cfg.r0 + Math.random() * (cfg.r1 - cfg.r0);
+            const a = Math.random() * Math.PI * 2;
+            pos[i * 3] = Math.cos(a) * r;
+            pos[i * 3 + 1] = (Math.random() - 0.5) * 0.7;   // banda delgada
+            pos[i * 3 + 2] = Math.sin(a) * r;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+        const pts = new THREE.Points(geo, new THREE.PointsMaterial({
+            color: colorObjetivo.clone(), size: cfg.tam, transparent: true, opacity: 0.7,
+            blending: THREE.AdditiveBlending, depthWrite: false
+        }));
+        pts.rotation.x = cfg.tilt;
+        pts.userData = { vel: cfg.vel };
+        escena.add(pts);
+        campoOrbital.push(pts);
+    });
+
+    // 4. Arcos sinápticos: rayos que saltan entre puntos de la malla (hijos de la esfera: giran con ella)
+    const nVert = NUM_ARCOS * SEG_ARCO * 2;
+    const geoArcos = new THREE.BufferGeometry();
+    geoArcos.setAttribute("position", new THREE.BufferAttribute(new Float32Array(nVert * 3), 3));
+    geoArcos.setAttribute("color", new THREE.BufferAttribute(new Float32Array(nVert * 3), 3));
+    arcosSinapticos = new THREE.LineSegments(geoArcos, new THREE.LineBasicMaterial({
+        color: colorObjetivo.clone(), vertexColors: true, transparent: true,
+        blending: THREE.AdditiveBlending, depthWrite: false
+    }));
+    redNeuronal.add(arcosSinapticos);
+}
+
+function lanzarArco(i) {
+    const orig = redNeuronal.geometry.userData.posOriginales;
+    const n = orig.count;
+    const a = Math.floor(Math.random() * n);
+    const A = new THREE.Vector3(orig.getX(a), orig.getY(a), orig.getZ(a));
+    let B = null;
+    for (let intento = 0; intento < 40; intento++) {
+        const b = Math.floor(Math.random() * n);
+        const cand = new THREE.Vector3(orig.getX(b), orig.getY(b), orig.getZ(b));
+        const d = cand.distanceTo(A);
+        if (d > 0.9 && d < 2.0) { B = cand; break; }
+    }
+    if (!B) return;
+    const pts = [A];
+    for (let k = 1; k < SEG_ARCO; k++) {
+        const p = A.clone().lerp(B, k / SEG_ARCO).normalize().multiplyScalar(2.1 * (1.10 + Math.random() * 0.05));
+        pts.push(p);
+    }
+    pts.push(B);
+    const pos = arcosSinapticos.geometry.attributes.position;
+    for (let s = 0; s < SEG_ARCO; s++) {
+        const base = (i * SEG_ARCO + s) * 2;
+        pos.setXYZ(base, pts[s].x, pts[s].y, pts[s].z);
+        pos.setXYZ(base + 1, pts[s + 1].x, pts[s + 1].y, pts[s + 1].z);
+    }
+    pos.needsUpdate = true;
+    vidaMaxArcos[i] = vidaArcos[i] = 28 + Math.random() * 24;
+}
+
+function actualizarNucleoEpico(t, escala, voz) {
+    const pensando = (estadoActual === "PENSANDO" || estadoActual === "PROCESANDO" || sobrecargaActiva);
+    const intro = Math.max(0, Math.min(1, fx.intro));
+
+    if (cascaraFresnel) {
+        cascaraFresnel.visible = t < 0.9;
+        cascaraFresnel.scale.setScalar(escala);
+        cascaraFresnel.material.uniforms.uColor.value.lerp(colorObjetivo, 0.08);
+        cascaraFresnel.material.uniforms.uInt.value = (0.75 + voz * 0.5 + (pensando ? 0.3 : 0)) * intro;
+    }
+
+    if (haloNucleo) {
+        haloNucleo.material.color.lerp(colorObjetivo, 0.08);
+        haloNucleo.material.opacity = (0.30 + voz * 0.25 + (pensando ? 0.15 : 0) + Math.sin(deltaTiempo * 0.8) * 0.04) * intro * (1 - t * 0.55);
+        haloNucleo.scale.setScalar(10.5 * (1 + voz * 0.12 - fx.carga * 0.2));
+    }
+
+    const aceleracion = pensando ? 4 : 1;
+    campoOrbital.forEach(p => {
+        p.rotation.y += p.userData.vel * aceleracion;
+        p.material.color.lerp(colorObjetivo, 0.08);
+        p.material.opacity = 0.7 * intro;
+        p.scale.setScalar(1 + t * 0.22);
+    });
+
+    if (arcosSinapticos) {
+        arcosSinapticos.material.color.lerp(colorObjetivo, 0.08);
+        const tasa = pensando ? 0.25 : (estadoActual === "HABLANDO" ? 0.2 : (estadoActual === "ESCUCHANDO" ? 0.15 : 0.07));
+        if (Math.random() < tasa && intro > 0.8) {
+            for (let i = 0; i < NUM_ARCOS; i++) { if (vidaArcos[i] <= 0) { lanzarArco(i); break; } }
+        }
+        const col = arcosSinapticos.geometry.attributes.color;
+        for (let i = 0; i < NUM_ARCOS; i++) {
+            let b = 0;
+            if (vidaArcos[i] > 0) {
+                vidaArcos[i] -= 1;
+                const f = vidaArcos[i] / vidaMaxArcos[i];
+                b = Math.sin(Math.min(1, f) * Math.PI);   // aparece, brilla y se apaga
+            }
+            for (let v = 0; v < SEG_ARCO * 2; v++) col.setXYZ(i * SEG_ARCO * 2 + v, b, b, b);
+        }
+        col.needsUpdate = true;
+    }
+
+    // Al escuchar, la esfera emite ondas de eco hacia afuera
+    const ahora = performance.now();
+    if (estadoActual === "ESCUCHANDO" && !sobrecargaActiva && t < 0.5 && ahora - ultimoRipple > 1500) {
+        ultimoRipple = ahora;
+        ondaExpansiva(colorObjetivo.getStyle(), 0.35, 2.6);
+    }
+}
+
+// Golpe elástico + onda al cambiar de estado (ESPERA, ESCUCHANDO, PENSANDO, HABLANDO)
+function pulsoEstado(estado) {
+    if (!M || REDUCIR_MOVIMIENTO) return;
+    const fuerte = (estado === "HABLANDO" || estado === "ESCUCHANDO");
+    if (animGolpe) { try { animGolpe.stop(); } catch (e) {} }
+    animGolpe = M.animate(1.0 + (fuerte ? 0.10 : 0.06), 1.0, {
+        type: "spring", stiffness: 170, damping: 9, onUpdate: v => { fx.golpe = v; }
+    });
+    ondaExpansiva(colorObjetivo.getStyle(), fuerte ? 0.55 : 0.35, 3.0);
+}
+
+// Secuencia de arranque: el núcleo se enciende con un resorte elástico
+function secuenciaArranque() {
+    if (!M || REDUCIR_MOVIMIENTO) { fx.intro = 1; return; }
+    fx.intro = 0;
+    M.animate(0, 1, { type: "spring", stiffness: 38, damping: 9, mass: 1.1, delay: 0.25, onUpdate: v => { fx.intro = v; } });
+    setTimeout(() => ondaExpansiva("#0077ff", 0.8, 3.4), 550);
+    setTimeout(() => mostrarTitulo("REVAN", "NÚCLEO NEURONAL EN LÍNEA", "#0077ff"), 900);
+}
+
+
 function generarPolvoCosmico() {
     const geoFondo = new THREE.BufferGeometry();
     const cantidad = 300;
@@ -765,6 +960,7 @@ function conectarServidorCore() {
                 return;
             }
 
+            const estadoPrevio = estadoActual;
             estadoActual = comando.estado || "ESPERA";
             if (sobrecargaActiva) return;
 
@@ -785,6 +981,8 @@ function conectarServidorCore() {
                 velocidadGiro = modoAvatarActivo ? 0.002 : 0.004;
                 amplitudOnda = 0.03;
             }
+
+            if (estadoActual !== estadoPrevio) pulsoEstado(estadoActual);
 
             if (hudTexto) {
                 const sufijo = modoAvatarActivo ? " [REVAN // TRUE FORM]" : "";
@@ -837,7 +1035,9 @@ function bucleAnimacion() {
 
     // 1. Transición de la esfera al núcleo interno
     const vibracionCarga = 1 - fx.carga * 0.22 + Math.sin(deltaTiempo * 35) * 0.025 * fx.carga;
-    const escalaEsfera = Math.max(0.001, (1.0 - t * 0.999) * vibracionCarga);
+    const ondaVozEsfera = (estadoActual === "HABLANDO") ? Math.abs(Math.sin(deltaTiempo * 5.2)) : 0;
+    const respiracion = Math.sin(deltaTiempo * 0.6) * 0.012 + ondaVozEsfera * 0.035;
+    const escalaEsfera = Math.max(0.001, (1.0 - t * 0.999) * vibracionCarga * Math.max(0.001, fx.intro) * fx.golpe * (1 + respiracion));
     redNeuronal.visible = t < 0.98;
     nodosSinapticos.visible = t < 0.98;
     brilloNucleo.visible = t < 0.85;
@@ -966,6 +1166,7 @@ function bucleAnimacion() {
     // Onda sináptica de la esfera
     const posAttr = redNeuronal.geometry.attributes.position;
     const posOrig = redNeuronal.geometry.userData.posOriginales;
+    const colAttr = redNeuronal.geometry.attributes.color;
     for (let i = 0; i < posAttr.count; i++) {
         const x = posOrig.getX(i);
         const y = posOrig.getY(i);
@@ -973,11 +1174,19 @@ function bucleAnimacion() {
         const factorOnda = Math.sin(x * 1.5 + deltaTiempo) * Math.cos(y * 1.5 + deltaTiempo) * Math.sin(z * 1.0 + deltaTiempo);
         const desplazamiento = 1.0 + factorOnda * amplitudOnda;
         posAttr.setXYZ(i, x * desplazamiento, y * desplazamiento, z * desplazamiento);
+
+        // Anillo de luz que recorre la malla de polo a polo (más intenso al hablar)
+        const frente = Math.sin((y / 2.1) * 3.2 - deltaTiempo * 0.8);
+        const pulso = Math.pow(Math.max(0, frente), 8);
+        const brillo = 0.30 + 0.70 * pulso + ondaVozEsfera * 0.35;
+        colAttr.setXYZ(i, brillo, brillo, brillo);
     }
     posAttr.needsUpdate = true;
+    colAttr.needsUpdate = true;
 
     const escalaBrillo = escalaEsfera * (1.0 + Math.sin(deltaTiempo * 2) * 0.1);
     brilloNucleo.scale.set(escalaBrillo, escalaBrillo, escalaBrillo);
+    actualizarNucleoEpico(t, escalaEsfera, ondaVozEsfera);
 
     render.render(escena, camara);
 }
