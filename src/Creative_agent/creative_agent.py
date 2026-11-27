@@ -244,3 +244,35 @@ def ejecutar_tarea_creativa(descripcion_tarea: str, api_key: str = None) -> str:
     except Exception:
         pass
     return contenido
+
+def generar_avatar_verdadera_forma(estilo: str = "", api_key: str = None) -> str:
+    """Genera el holograma de la verdadera forma de REVAN directamente en /static."""
+    api_key = _obtener_api_key(api_key)
+    detalle_extra = f", {estilo}" if estilo else ""
+    prompt_avatar = (
+        "Hyper-detailed cybernetic AI entity torso and head, Ultron inspired sleek dark titanium and chrome armor, "
+        "glowing cyan and crimson optical visor, bright glowing blue arc reactor core in center of chest, "
+        "holographic wireframe energy aura, isolated on pure solid pitch black background #000000, "
+        "centered symmetrical front portrait, cinematic sci-fi concept art, 8k resolution" + detalle_extra
+    )
+
+    contenido_bytes = None
+    if api_key:
+        try:
+            image_b64 = _generar_imagen_nvidia(prompt_avatar, api_key)
+            contenido_bytes = base64.b64decode(image_b64)
+        except Exception:
+            pass
+
+    if not contenido_bytes:
+        contenido_bytes = _generar_imagen_fallback(prompt_avatar)
+
+    base_dir = Path(__file__).resolve().parent.parent.parent
+    carpeta_web = base_dir / "src" / "Interfaces" / "web"
+    carpeta_web.mkdir(parents=True, exist_ok=True)
+    ruta_avatar = carpeta_web / "revan_true_form.png"
+
+    with open(ruta_avatar, "wb") as f:
+        f.write(contenido_bytes)
+
+    return "/static/revan_true_form.png"
