@@ -68,7 +68,7 @@ def _limpiar_codigo_generado(texto: str) -> str:
     return texto.strip()
 
 def generar_codigo(descripcion_tarea: str, api_key: str = None,
-                   modelo: str = "meta/llama-3.1-8b-instruct") -> str:
+                   modelo: str = "minimaxai/minimax-m3.1-flash") -> str:
     """Genera código mediante llamada REST limpia usando Llama 3.3 70B Instruct."""
     api_key = api_key or _obtener_api_key()
     if not api_key:

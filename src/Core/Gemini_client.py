@@ -43,7 +43,7 @@ class GeminiClient:
 
             # Llamada al modelo Llama 3.1 8B Instruct de Meta en NVIDIA NIM
             response = self.client.chat.completions.create(
-                model="meta/llama-3.1-8b-instruct",
+                model="nvidia/nemotron-3.5-bolt-e4b",
                 messages=self.historial,
                 temperature=0.6,
                 max_tokens=150

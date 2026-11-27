@@ -2,6 +2,11 @@ import os
 import json
 import time
 import re
+import logging
+
+logger = logging.getLogger("REVAN.NimClient")
+if not logger.handlers:
+    logging.basicConfig(level=logging.INFO, format="[%(asctime)s] %(levelname)s %(name)s: %(message)s")
 
 try:
     from openai import OpenAI
@@ -486,7 +491,7 @@ HERRAMIENTAS = [
 ]
 
 class NimClient:
-    def __init__(self, api_key: str = None, modelo: str = "meta/llama-3.1-8b-instruct"):
+    def __init__(self, api_key: str = None, modelo: str = "nvidia/nemotron-3.5-lightning-30b-a3b"):
         print("[NimClient] VERSIÓN: fix-toolcall-texto-v2 (max_tokens=2048, detector de JSON crudo activo)")
         self.api_key = api_key or os.getenv("NVIDIA_NIM_API_KEY", "")
         if not self.api_key:
@@ -496,6 +501,8 @@ class NimClient:
         self.client = OpenAI(
             base_url="https://integrate.api.nvidia.com/v1",
             api_key=self.api_key,
+            timeout=30.0,      # antes no había timeout: una API colgada bloqueaba la app indefinidamente
+            max_retries=2,     # reintentos automáticos ante fallos transitorios de red/5xx
         )
         self.system_prompt = (
             "Eres REVAN, asistente de inteligencia artificial avanzado estilo JARVIS.\n"
@@ -726,10 +733,6 @@ class NimClient:
                 return resultado
 
             elif nombre == "investigar_tema":
-                # Esta rama no existía -research_service.py existía en el
-                # proyecto pero nunca se había registrado como herramienta
-                # real, así que el LLM no tenía forma de elegirla y
-                # confundía "investiga sobre X" con generar_y_ejecutar_codigo.
                 termino_busqueda = argumentos.get("termino_busqueda", "")
                 if not termino_busqueda.strip():
                     return "Señor, ¿sobre qué tema desea que investigue?"
@@ -775,6 +778,7 @@ class NimClient:
                 return f"La herramienta '{nombre}' no está configurada."
 
         except Exception as e:
+            logger.exception(f"Fallo ejecutando la herramienta '{nombre}' con argumentos {argumentos}")
             return f"Error ejecutando '{nombre}': {e}"
 
     def generar_respuesta(self, orden_usuario: str, max_iteraciones: int = 4) -> str:
@@ -799,8 +803,13 @@ class NimClient:
         # 2. Si no hay confirmación pendiente, se procesa la solicitud mediante LLM
         self.historial.append({"role": "user", "content": orden_usuario})
 
-        if len(self.historial) > 16:
-            self.historial = [self.historial[0]] + self.historial[-15:]
+        LIMITE_HISTORIAL = 16
+        if len(self.historial) > LIMITE_HISTORIAL:
+            resto = self.historial[1:]
+            sobrante = len(resto) - (LIMITE_HISTORIAL - 1)
+            if sobrante % 2 != 0:
+                sobrante += 1
+            self.historial = [self.historial[0]] + resto[sobrante:]
 
         try:
             t0 = time.time()
@@ -813,16 +822,15 @@ class NimClient:
                 frequency_penalty=0.4,
                 max_tokens=2048,
             )
-            print(f"[NIM] Tiempo de respuesta: {time.time() - t0:.2f}s")
+            logger.info(f"Tiempo de respuesta NIM: {time.time() - t0:.2f}s")
         except Exception as e:
-            print(f"Error crítico en el cliente NIM: {e}")
+            logger.exception("Error crítico llamando a la API de NVIDIA NIM")
+            self.historial.pop()
             return "Tuve un error al procesar la orden en mi núcleo."
 
         mensaje = respuesta.choices[0].message
 
         if mensaje.tool_calls:
-            self.historial.append(mensaje)
-
             resultados = []
             nombres_ejecutados = []
             for tool_call in mensaje.tool_calls:
@@ -830,22 +838,26 @@ class NimClient:
                 try:
                     argumentos = json.loads(tool_call.function.arguments or "{}")
                 except json.JSONDecodeError:
-                    print(f"[NimClient] Argumentos de '{nombre_herramienta}' llegaron con JSON inválido/truncado: {tool_call.function.arguments!r}")
+                    logger.warning(f"Argumentos de '{nombre_herramienta}' llegaron con JSON inválido/truncado: {tool_call.function.arguments!r}")
                     argumentos = {}
 
-                print(f"[NimClient] Ejecutando Herramienta -> {nombre_herramienta}({argumentos})")
+                logger.info(f"Ejecutando Herramienta -> {nombre_herramienta}({argumentos})")
                 res = self._ejecutar_herramienta(nombre_herramienta, argumentos)
                 resultados.append(res)
                 nombres_ejecutados.append(nombre_herramienta)
-            
-            respuesta_directa = self._limpiar_para_voz(resultados[0])
-            texto_para_historial = respuesta_directa
-            if nombres_ejecutados and nombres_ejecutados[0] == "leer_correos_recientes":
-                texto_para_historial = envolver_contenido_externo(resultados[0], fuente="correo electrónico")
+
+            partes_historial = []
+            for nombre_h, res in zip(nombres_ejecutados, resultados):
+                if nombre_h == "leer_correos_recientes":
+                    partes_historial.append(envolver_contenido_externo(res, fuente="correo electrónico"))
+                else:
+                    partes_historial.append(res)
+
+            respuesta_directa = self._limpiar_para_voz(" ".join(resultados))
+            texto_para_historial = " ".join(partes_historial)
 
             self.historial.append({"role": "assistant", "content": texto_para_historial})
             return respuesta_directa
-
         respuesta_final = self._limpiar_para_voz(mensaje.content or "A sus órdenes, Señor.")
         intento_manual = self._intentar_ejecutar_tool_call_como_texto(mensaje.content or "")
         if intento_manual is not None:
@@ -862,7 +874,7 @@ class NimClient:
         try:
             datos = json.loads(texto)
         except json.JSONDecodeError as e:
-            print(f"[NimClient] Detecté un tool-call en texto plano pero el JSON está roto/incompleto ({e}). Últimos 100 caracteres: ...{texto[-100:]!r}")
+            logger.warning(f"Detecté un tool-call en texto plano pero el JSON está roto/incompleto ({e}). Últimos 100 caracteres: ...{texto[-100:]!r}")
             return None
 
         nombre_herramienta = datos.get("name")
@@ -870,5 +882,5 @@ class NimClient:
         if not nombre_herramienta or not isinstance(argumentos, dict):
             return None
         nombre_herramienta = nombre_herramienta.strip().lower().replace(" ", "_")
-        print(f"[NimClient] Tool-call detectado como texto plano, ejecutando de todos modos -> {nombre_herramienta}({argumentos})")
+        logger.info(f"Tool-call detectado como texto plano, ejecutando de todos modos -> {nombre_herramienta}({argumentos})")
         return self._ejecutar_herramienta(nombre_herramienta, argumentos)

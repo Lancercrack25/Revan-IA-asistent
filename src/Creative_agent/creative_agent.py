@@ -48,10 +48,10 @@ _SYSTEM_PROMPT_CREATIVE = (
 )
 
 def generar_contenido_creativo(descripcion_tarea: str, api_key: str = None,
-                               modelo: str = "meta/llama-3.1-70b-instruct") -> str:
+                               modelo: str = "mistralai/mistral-large-4-1t-a52b") -> str:
     """Genera texto creativo consumiendo el mínimo de tokens."""
     _cargar_env_desde_config_json()
-    api_key = api_key or os.getenv("NVIDIA_NIM_API_KEY", "")
+    api_key = api_key or os.getenv("CREATIVE_API_KEY", "")
     if not api_key:
         raise ValueError("Falta la API key de NVIDIA NIM en la configuración.")
 
