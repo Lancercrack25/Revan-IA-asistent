@@ -246,14 +246,17 @@ def ejecutar_tarea_creativa(descripcion_tarea: str, api_key: str = None) -> str:
     return contenido
 
 def generar_avatar_verdadera_forma(estilo: str = "", api_key: str = None) -> str:
-    """Genera el holograma de la verdadera forma de REVAN directamente en /static."""
+    """Genera el holograma de la verdadera forma de REVAN estilo Ultron Prime en /static."""
     api_key = _obtener_api_key(api_key)
     detalle_extra = f", {estilo}" if estilo else ""
     prompt_avatar = (
-        "Hyper-detailed cybernetic AI entity torso and head, Ultron inspired sleek dark titanium and chrome armor, "
-        "glowing cyan and crimson optical visor, bright glowing blue arc reactor core in center of chest, "
-        "holographic wireframe energy aura, isolated on pure solid pitch black background #000000, "
-        "centered symmetrical front portrait, cinematic sci-fi concept art, 8k resolution" + detalle_extra
+        "Intricate robotic villain head and upper chest bust, Ultron Prime mechanical face design, "
+        "sharp angular titanium skull plates, glowing menacing narrow crimson-cyan slit eyes, "
+        "articulated mechanical open jaw with glowing inner energy vents and complex metallic pistons, "
+        "segmented neck cables and armored shoulders, holographic wireframe blueprint projection, "
+        "isolated on pure solid pitch black background #000000, symmetrical front facing portrait, "
+        "medium shot showing full head and shoulders, cinematic Marvel sci-fi concept art, ultra detailed 8k"
+        + detalle_extra
     )
 
     contenido_bytes = None
@@ -274,5 +277,3 @@ def generar_avatar_verdadera_forma(estilo: str = "", api_key: str = None) -> str
 
     with open(ruta_avatar, "wb") as f:
         f.write(contenido_bytes)
-
-    return "/static/revan_true_form.png"

@@ -1,6 +1,8 @@
 let escena, camara, render, redNeuronal, nodosSinapticos, brilloNucleo;
+let ojoIzquierdo, ojoDerecho, nucleoPecho;
 let anillosOrbitales = [];
 let particulasExplosion, velocidadesExplosion;
+
 let estadoActual = "ESPERA";
 let colorObjetivo = new THREE.Color("#0077ff");
 let velocidadGiro = 0.005;
@@ -16,11 +18,11 @@ let ultimaManipulacionTs = 0;
 const TIMEOUT_MANO_MS = 500;
 const SUAVIZADO_MANO = 0.15;
 
-// Estado de Verdadera Forma (Holograma estilo Ultron + Spring Physics)
+// Estado de Morphing 3D (Verdadera Forma)
 let modoAvatarActivo = false;
 let sobrecargaActiva = false;
 let progresoExplosion = 0;
-let springAvatar = { valor: 0, velocidad: 0, objetivo: 0 };
+let springMorph = { valor: 0, velocidad: 0, objetivo: 0 };
 
 function inicializarEsfera() {
     const contenedor = document.getElementById('canvas-container');
@@ -28,11 +30,11 @@ function inicializarEsfera() {
 
     // 1. Escena y Niebla Deep Space
     escena = new THREE.Scene();
-    escena.fog = new THREE.FogExp2(0x04040a, 0.075);
+    escena.fog = new THREE.FogExp2(0x04040a, 0.065);
 
     // 2. Cámara
     camara = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
-    camara.position.z = 7.0;
+    camara.position.z = 7.4;
 
     // 3. Renderizador WebGL
     render = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -40,10 +42,14 @@ function inicializarEsfera() {
     render.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     contenedor.appendChild(render.domElement);
 
-    // 4. Geometría Compartida (Red Neuronal + Nodos)
-    const geometriaEsfera = new THREE.IcosahedronGeometry(2.1, 3);
+    // 4. Geometría de Alta Densidad (Subdivisión 4 = 2,562 vértices para esculpido facial 3D)
+    const geometriaEsfera = new THREE.IcosahedronGeometry(2.1, 4);
+    const posOriginales = geometriaEsfera.attributes.position.clone();
+    const posUltron = calcularGeometriaUltron3D(posOriginales);
+
     geometriaEsfera.userData = {
-        posOriginales: geometriaEsfera.attributes.position.clone()
+        posOriginales: posOriginales,
+        posUltron: posUltron
     };
 
     const matLineas = new THREE.MeshBasicMaterial({
@@ -57,7 +63,7 @@ function inicializarEsfera() {
 
     const matPuntos = new THREE.PointsMaterial({
         color: colorObjetivo,
-        size: 0.075,
+        size: 0.055,
         transparent: true,
         opacity: 0.95,
         blending: THREE.AdditiveBlending
@@ -76,16 +82,16 @@ function inicializarEsfera() {
     brilloNucleo = new THREE.Mesh(geoBrillo, matBrillo);
     escena.add(brilloNucleo);
 
-    // 6. Anillos Giroscópicos de Energía
+    // 6. Ópticos (Ojos) y Reactor Central 3D que emergen al transformarse
+    crearOpticosYReactor3D();
+
+    // 7. Anillos Giroscópicos de Energía
     crearAnillosOrbitales();
 
-    // 7. Sistema de Partículas para Onda de Choque
+    // 8. Sistema de Partículas para Onda de Choque
     crearSistemaExplosion();
 
-    // 8. Inyectar Capa Holográfica en el DOM
-    inyectarCapaHolograma(contenedor);
-
-    // Ambientación
+    // 9. Polvo Cósmico Ambiental
     generarPolvoCosmico();
 
     window.addEventListener('resize', enRedimension, false);
@@ -93,11 +99,178 @@ function inicializarEsfera() {
     conectarServidorCore();
 }
 
+/**
+ * Mapea cada vértice de la esfera (x, y, z) hacia una coordenada 3D esculpida
+ * que forma un busto mecánico estilo Ultron Prime (cráneo angular, crestas,
+ * cuencas oculares hundidas, pómulos afilados, mandíbula articulada, cuello y hombros).
+ */
+function calcularGeometriaUltron3D(posAttr) {
+    const count = posAttr.count;
+    const destino = new Float32Array(count * 3);
+
+    for (let i = 0; i < count; i++) {
+        const ox = posAttr.getX(i);
+        const oy = posAttr.getY(i);
+        const oz = posAttr.getZ(i);
+
+        const r = Math.sqrt(ox * ox + oy * oy + oz * oz) || 1;
+        const nx = ox / r; // -1 a 1 (izquierda / derecha)
+        const ny = oy / r; // -1 a 1 (abajo / arriba)
+        const nz = oz / r; // -1 a 1 (atrás / frente)
+
+        const absX = Math.abs(nx);
+        let x = 0, y = 0, z = 0;
+
+        // ZONA 1: CRÁNEO Y ROSTRO (ny > -0.25)
+        if (ny > -0.25) {
+            const tCabeza = (ny + 0.25) / 1.25; // 0 en barbilla -> 1 en coronilla
+            y = -0.35 + tCabeza * 2.55; // de y=-0.35 hasta y=2.20
+
+            // Ancho del cráneo: más estrecho en la barbilla, ancho en pómulos/sienes
+            let ancho = 0.62 + Math.sin(tCabeza * Math.PI) * 0.68;
+            if (tCabeza < 0.35) {
+                // Mandíbula angular afilada hacia el mentón
+                ancho *= (0.68 + tCabeza * 0.9);
+            }
+
+            // Profundidad (Z): frente saliente y cráneo alargado hacia atrás
+            let prof = 0.78 + Math.sin(tCabeza * Math.PI) * 0.62;
+
+            x = nx * ancho;
+            z = nz * prof;
+
+            // Crestas laterales estilo Ultron / orejas mecánicas (tCabeza entre 0.45 y 0.85)
+            if (absX > 0.75 && tCabeza > 0.42 && tCabeza < 0.85) {
+                const factorCresta = Math.sin(((tCabeza - 0.42) / 0.43) * Math.PI);
+                x += Math.sign(nx) * 0.32 * factorCresta;
+                y += 0.14 * factorCresta;
+                z -= 0.12 * factorCresta;
+            }
+
+            // Cresta central en la frente/coronilla
+            if (absX < 0.18 && tCabeza > 0.62 && nz > 0) {
+                z += 0.22 * (1 - absX / 0.18);
+                y += 0.12;
+            }
+
+            // Esculpido facial frontal (nz > 0.15)
+            if (nz > 0.15) {
+                // Ceño fruncido agresivo en V sobre los ojos (tCabeza ~ 0.56)
+                if (tCabeza > 0.50 && tCabeza < 0.64 && absX > 0.12 && absX < 0.65) {
+                    const fCeja = 1 - Math.abs(tCabeza - 0.56) / 0.08;
+                    z += 0.24 * fCeja;
+                    y -= 0.08 * (1 - absX) * fCeja; // inclinación en V
+                }
+
+                // Cuencas oculares hundidas (tCabeza ~ 0.46)
+                if (tCabeza > 0.40 && tCabeza < 0.52 && absX > 0.16 && absX < 0.56) {
+                    const fOjo = Math.sin(((tCabeza - 0.40) / 0.12) * Math.PI);
+                    z -= 0.28 * fOjo;
+                }
+
+                // Pómulos afilados (tCabeza ~ 0.34)
+                if (tCabeza > 0.26 && tCabeza < 0.42 && absX > 0.35) {
+                    z += 0.20;
+                    x += Math.sign(nx) * 0.10;
+                }
+
+                // Puente nasal robótico central
+                if (absX < 0.14 && tCabeza > 0.26 && tCabeza < 0.52) {
+                    z += 0.18 * (1 - absX / 0.14);
+                }
+
+                // Rejilla bucal / mandíbula inferior (tCabeza < 0.24)
+                if (tCabeza < 0.24 && absX < 0.48) {
+                    // Hendidura de la boca mecánica
+                    if (tCabeza > 0.11 && tCabeza < 0.17) {
+                        z -= 0.18;
+                    } else {
+                        z += 0.14;
+                    }
+                }
+            }
+        }
+        // ZONA 2: CUELLO HIDRÁULICO (-0.52 < ny <= -0.25)
+        else if (ny > -0.52) {
+            const tCuello = (ny + 0.52) / 0.27; // 0 base cuello -> 1 bajo barbilla
+            y = -0.95 + tCuello * 0.60;
+            // Nervaduras verticales del cuello mecánico
+            const estrias = 1 + 0.08 * Math.cos(nx * 18);
+            x = nx * 0.62 * estrias;
+            z = nz * 0.62 * estrias - 0.12;
+        }
+        // ZONA 3: HOMBROS Y PECHO BLINDADO (ny <= -0.52)
+        else {
+            const tTorso = (-0.52 - ny) / 0.48; // 0 clavícula -> 1 pecho/hombros
+            y = -0.95 - tTorso * 1.15;
+
+            // Expansión ancha hacia los hombros blindados
+            const expansionHombros = 0.72 + Math.pow(tTorso, 0.75) * 1.75;
+            x = nx * expansionHombros;
+            z = nz * (0.68 + tTorso * 0.55);
+
+            // Placas elevadas de hombreras en los extremos
+            if (absX > 0.55) {
+                y += 0.24 * (absX - 0.55) * (1 - tTorso * 0.5);
+                z += 0.12;
+            }
+
+            // Coraza pectoral angular en el frente
+            if (nz > 0.2 && absX < 0.55) {
+                z += 0.25 * Math.sin(tTorso * Math.PI);
+            }
+        }
+
+        // Cuantización sutil para dar facetas mecánicas afiladas tipo armadura
+        destino[i * 3] = x;
+        destino[i * 3 + 1] = y;
+        destino[i * 3 + 2] = z;
+    }
+
+    return destino;
+}
+
+function crearOpticosYReactor3D() {
+    // Geometría afilada en forma de prisma/rombo para los ojos estilo Ultron
+    const geoOjo = new THREE.OctahedronGeometry(0.16, 0);
+    geoOjo.scale(1.65, 0.45, 0.6);
+
+    const matOjo = new THREE.MeshBasicMaterial({
+        color: 0xff1e56,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending
+    });
+
+    ojoIzquierdo = new THREE.Mesh(geoOjo, matOjo);
+    ojoIzquierdo.position.set(-0.36, 0.84, 0.96);
+    ojoIzquierdo.rotation.set(0.1, -0.25, -0.24); // Inclinación agresiva hacia el centro
+    redNeuronal.add(ojoIzquierdo);
+
+    ojoDerecho = new THREE.Mesh(geoOjo, matOjo.clone());
+    ojoDerecho.position.set(0.36, 0.84, 0.96);
+    ojoDerecho.rotation.set(0.1, 0.25, 0.24);
+    redNeuronal.add(ojoDerecho);
+
+    // Reactor de energía en el centro del pecho
+    const geoReactor = new THREE.RingGeometry(0.12, 0.26, 6);
+    const matReactor = new THREE.MeshBasicMaterial({
+        color: 0x00f0ff,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending
+    });
+    nucleoPecho = new THREE.Mesh(geoReactor, matReactor);
+    nucleoPecho.position.set(0, -1.42, 1.18);
+    redNeuronal.add(nucleoPecho);
+}
+
 function crearAnillosOrbitales() {
     const configs = [
-        { radio: 2.65, tubo: 0.012, rotX: Math.PI / 3, rotY: 0.2, vel: 0.012, opacidad: 0.35 },
-        { radio: 3.05, tubo: 0.008, rotX: -Math.PI / 4, rotY: -0.4, vel: -0.009, opacidad: 0.22 },
-        { radio: 3.45, tubo: 0.006, rotX: Math.PI / 2.2, rotY: 0.6, vel: 0.006, opacidad: 0.15 }
+        { radio: 2.75, tubo: 0.011, rotX: Math.PI / 3, rotY: 0.2, vel: 0.012, opacidad: 0.32 },
+        { radio: 3.15, tubo: 0.008, rotX: -Math.PI / 4, rotY: -0.4, vel: -0.009, opacidad: 0.20 },
+        { radio: 3.55, tubo: 0.006, rotX: Math.PI / 2.2, rotY: 0.6, vel: 0.006, opacidad: 0.14 }
     ];
 
     configs.forEach(cfg => {
@@ -117,7 +290,7 @@ function crearAnillosOrbitales() {
 }
 
 function crearSistemaExplosion() {
-    const cantidad = 900;
+    const cantidad = 950;
     const geo = new THREE.BufferGeometry();
     const pos = new Float32Array(cantidad * 3);
     velocidadesExplosion = new Float32Array(cantidad * 3);
@@ -125,7 +298,7 @@ function crearSistemaExplosion() {
     for (let i = 0; i < cantidad; i++) {
         const theta = Math.random() * Math.PI * 2;
         const phi = Math.acos((Math.random() * 2) - 1);
-        const r = 1.8 + Math.random() * 0.4;
+        const r = 1.6 + Math.random() * 0.4;
 
         const vx = Math.sin(phi) * Math.cos(theta);
         const vy = Math.sin(phi) * Math.sin(theta);
@@ -135,7 +308,7 @@ function crearSistemaExplosion() {
         pos[i * 3 + 1] = vy * r;
         pos[i * 3 + 2] = vz * r;
 
-        const fuerza = 0.04 + Math.random() * 0.14;
+        const fuerza = 0.04 + Math.random() * 0.15;
         velocidadesExplosion[i * 3] = vx * fuerza;
         velocidadesExplosion[i * 3 + 1] = vy * fuerza;
         velocidadesExplosion[i * 3 + 2] = vz * fuerza;
@@ -145,7 +318,7 @@ function crearSistemaExplosion() {
     geo.userData = { posInicial: pos.slice() };
 
     const mat = new THREE.PointsMaterial({
-        color: 0x00f0ff,
+        color: 0xff1e56,
         size: 0.065,
         transparent: true,
         opacity: 0,
@@ -156,142 +329,12 @@ function crearSistemaExplosion() {
     escena.add(particulasExplosion);
 }
 
-function inyectarCapaHolograma(contenedor) {
-    if (document.getElementById('revan-avatar-stage')) return;
-
-    const estilo = document.createElement('style');
-    estilo.textContent = `
-        #revan-avatar-stage {
-            position: fixed;
-            inset: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            pointer-events: none;
-            z-index: 4;
-            opacity: 0;
-            transform: scale(0.75) translateY(30px);
-            filter: blur(14px) brightness(1.4);
-            will-change: transform, opacity, filter;
-        }
-        #revan-avatar-wrapper {
-            position: relative;
-            height: 82vh;
-            max-height: 780px;
-            aspect-ratio: 1 / 1;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            animation: revanFloat 5s ease-in-out infinite;
-        }
-        #revan-avatar-img {
-            width: 100%;
-            height: 100%;
-            object-fit: contain;
-            mix-blend-mode: screen;
-            mask-image: radial-gradient(circle at 50% 45%, black 52%, transparent 82%);
-            -webkit-mask-image: radial-gradient(circle at 50% 45%, black 52%, transparent 82%);
-            filter: drop-shadow(0 0 28px rgba(0, 210, 255, 0.65)) contrast(1.15);
-            transition: filter 0.35s ease;
-        }
-        #revan-avatar-stage.hablando #revan-avatar-img {
-            filter: drop-shadow(0 0 42px rgba(255, 30, 86, 0.85)) contrast(1.25) brightness(1.12);
-        }
-        #revan-arc-reactor {
-            position: absolute;
-            top: 47%;
-            left: 50%;
-            width: 72px;
-            height: 72px;
-            transform: translate(-50%, -50%);
-            border-radius: 50%;
-            background: radial-gradient(circle, #ffffff 0%, #00e5ff 35%, rgba(0, 119, 255, 0) 72%);
-            mix-blend-mode: screen;
-            pointer-events: none;
-            animation: reactorPulse 2.4s ease-in-out infinite;
-        }
-        #revan-avatar-stage.hablando #revan-arc-reactor {
-            background: radial-gradient(circle, #ffffff 0%, #ff2a6d 40%, rgba(255, 0, 85, 0) 75%);
-            animation: reactorSpeak 0.28s ease-in-out infinite alternate;
-        }
-        #revan-scanline {
-            position: absolute;
-            inset: 10% 18%;
-            background: linear-gradient(to bottom, transparent 0%, rgba(0, 240, 255, 0.16) 50%, transparent 100%);
-            height: 14%;
-            pointer-events: none;
-            mix-blend-mode: screen;
-            animation: scanMove 3.6s linear infinite;
-        }
-        #revan-shockwave-ring {
-            position: fixed;
-            top: 50%;
-            left: 50%;
-            width: 120px;
-            height: 120px;
-            transform: translate(-50%, -50%) scale(0);
-            border-radius: 50%;
-            border: 3px solid rgba(0, 240, 255, 0.9);
-            box-shadow: 0 0 60px rgba(0, 240, 255, 0.8), inset 0 0 40px rgba(255, 0, 85, 0.6);
-            pointer-events: none;
-            z-index: 5;
-            opacity: 0;
-        }
-        #revan-shockwave-ring.activar {
-            animation: shockwaveBurst 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-        @keyframes revanFloat {
-            0%, 100% { transform: translateY(0px); }
-            50% { transform: translateY(-12px); }
-        }
-        @keyframes reactorPulse {
-            0%, 100% { transform: translate(-50%, -50%) scale(0.95); opacity: 0.75; }
-            50% { transform: translate(-50%, -50%) scale(1.18); opacity: 1; }
-        }
-        @keyframes reactorSpeak {
-            0% { transform: translate(-50%, -50%) scale(1.05); opacity: 0.85; }
-            100% { transform: translate(-50%, -50%) scale(1.48); opacity: 1; }
-        }
-        @keyframes scanMove {
-            0% { top: 12%; opacity: 0; }
-            15% { opacity: 0.9; }
-            85% { opacity: 0.9; }
-            100% { top: 78%; opacity: 0; }
-        }
-        @keyframes shockwaveBurst {
-            0% { transform: translate(-50%, -50%) scale(0.2); opacity: 1; }
-            100% { transform: translate(-50%, -50%) scale(14); opacity: 0; }
-        }
-    `;
-    document.head.appendChild(estilo);
-
-    const stage = document.createElement('div');
-    stage.id = 'revan-avatar-stage';
-    stage.innerHTML = `
-        <div id="revan-avatar-wrapper">
-            <img id="revan-avatar-img" src="" alt="REVAN True Form" />
-            <div id="revan-arc-reactor"></div>
-            <div id="revan-scanline"></div>
-        </div>
-    `;
-    contenedor.parentElement.appendChild(stage);
-
-    const shock = document.createElement('div');
-    shock.id = 'revan-shockwave-ring';
-    contenedor.parentElement.appendChild(shock);
-}
-
-function activarVerdaderaForma(urlImagen) {
-    const stage = document.getElementById('revan-avatar-stage');
-    const img = document.getElementById('revan-avatar-img');
-    const shock = document.getElementById('revan-shockwave-ring');
-    if (!stage || !img) return;
-
-    // 1. Fase de sobrecarga del núcleo (0.65s antes de revelar)
+function activarVerdaderaForma() {
+    // 1. Sobrecarga de energía en la esfera antes del reensamblaje 3D
     sobrecargaActiva = true;
     colorObjetivo.set("#ff0055");
-    velocidadGiro = 0.14;
-    amplitudOnda = 0.45;
+    velocidadGiro = 0.16;
+    amplitudOnda = 0.42;
 
     setTimeout(() => {
         sobrecargaActiva = false;
@@ -303,27 +346,21 @@ function activarVerdaderaForma(urlImagen) {
         posAttr.array.set(particulasExplosion.geometry.userData.posInicial);
         posAttr.needsUpdate = true;
 
-        if (shock) {
-            shock.classList.remove('activar');
-            void shock.offsetWidth;
-            shock.classList.add('activar');
-        }
+        // Disparar el resorte de morphing 3D (de 0 = esfera a 1 = busto Ultron)
+        springMorph.objetivo = 1.0;
+        springMorph.velocidad = 0.09;
 
-        img.src = `${urlImagen}?t=${Date.now()}`;
-        springAvatar.objetivo = 1.0;
-        springAvatar.velocidad = 0.08;
-
-        colorObjetivo.set("#00d8ff");
-        velocidadGiro = 0.003;
-        amplitudOnda = 0.04;
-    }, 650);
+        colorObjetivo.set("#00e5ff");
+        velocidadGiro = 0.002;
+        amplitudOnda = 0.012;
+    }, 600);
 }
 
 function ocultarVerdaderaForma() {
     modoAvatarActivo = false;
     sobrecargaActiva = false;
-    springAvatar.objetivo = 0.0;
-    springAvatar.velocidad = -0.06;
+    springMorph.objetivo = 0.0;
+    springMorph.velocidad = -0.07;
     colorObjetivo.set("#0077ff");
     velocidadGiro = 0.005;
     amplitudOnda = 0.03;
@@ -370,7 +407,7 @@ function conectarServidorCore() {
             }
 
             if (comando.tipo === "revelar_forma") {
-                activarVerdaderaForma(comando.imagen_url || "/static/revan_true_form.png");
+                activarVerdaderaForma();
                 return;
             }
 
@@ -380,33 +417,28 @@ function conectarServidorCore() {
             }
 
             estadoActual = comando.estado || "ESPERA";
-            const stage = document.getElementById('revan-avatar-stage');
-            if (stage) {
-                stage.classList.toggle('hablando', estadoActual === "HABLANDO");
-            }
-
             if (sobrecargaActiva) return;
 
             if (estadoActual === "ESCUCHANDO") {
                 colorObjetivo.set(comando.color || "#00ffcc");
-                velocidadGiro = 0.015;
-                amplitudOnda = 0.15;
+                velocidadGiro = modoAvatarActivo ? 0.002 : 0.015;
+                amplitudOnda = modoAvatarActivo ? 0.02 : 0.15;
             } else if (estadoActual === "PENSANDO" || estadoActual === "PROCESANDO") {
                 colorObjetivo.set(comando.color || "#ffaa00");
-                velocidadGiro = 0.06;
-                amplitudOnda = 0.05;
+                velocidadGiro = modoAvatarActivo ? 0.004 : 0.06;
+                amplitudOnda = modoAvatarActivo ? 0.025 : 0.05;
             } else if (estadoActual === "HABLANDO") {
                 colorObjetivo.set(comando.color || "#ff0055");
-                velocidadGiro = 0.008;
-                amplitudOnda = 0.35;
+                velocidadGiro = modoAvatarActivo ? 0.001 : 0.008;
+                amplitudOnda = modoAvatarActivo ? 0.06 : 0.35;
             } else {
-                colorObjetivo.set(comando.color || (modoAvatarActivo ? "#00d8ff" : "#0077ff"));
-                velocidadGiro = 0.004;
-                amplitudOnda = 0.03;
+                colorObjetivo.set(comando.color || (modoAvatarActivo ? "#00e5ff" : "#0077ff"));
+                velocidadGiro = modoAvatarActivo ? 0.002 : 0.004;
+                amplitudOnda = modoAvatarActivo ? 0.012 : 0.03;
             }
 
             if (hudTexto) {
-                const sufijo = modoAvatarActivo ? " [FORMA REAL]" : "";
+                const sufijo = modoAvatarActivo ? " [FORMA REAL 3D]" : "";
                 hudTexto.innerText = `REVAN V1.0 | ${estadoActual}${sufijo}`;
                 hudTexto.style.color = colorObjetivo.getStyle();
             }
@@ -428,55 +460,57 @@ function conectarServidorCore() {
     };
 }
 
-function actualizarSpringAvatar() {
-    const stiffness = 0.11;
-    const damping = 0.74;
-    const fuerza = (springAvatar.objetivo - springAvatar.valor) * stiffness;
-    springAvatar.velocidad = (springAvatar.velocidad + fuerza) * damping;
-    springAvatar.valor += springAvatar.velocidad;
-
-    const stage = document.getElementById('revan-avatar-stage');
-    if (!stage) return;
-
-    const v = Math.max(0, Math.min(1.25, springAvatar.valor));
-    if (v <= 0.005 && springAvatar.objetivo === 0) {
-        stage.style.opacity = '0';
-        return;
-    }
-
-    const escala = 0.72 + (0.28 * v);
-    const translateY = (1 - Math.min(1, v)) * 35;
-    const blur = Math.max(0, (1 - Math.min(1, v)) * 16);
-
-    stage.style.opacity = Math.min(1, v).toFixed(3);
-    stage.style.transform = `scale(${escala.toFixed(4)}) translateY(${translateY.toFixed(1)}px)`;
-    stage.style.filter = `blur(${blur.toFixed(1)}px) brightness(${1 + (1 - Math.min(1, v)) * 0.6})`;
+function actualizarSpringMorph() {
+    const stiffness = 0.095;
+    const damping = 0.72;
+    const fuerza = (springMorph.objetivo - springMorph.valor) * stiffness;
+    springMorph.velocidad = (springMorph.velocidad + fuerza) * damping;
+    springMorph.valor += springMorph.velocidad;
+    return Math.max(0, Math.min(1.15, springMorph.valor));
 }
 
 function bucleAnimacion() {
     requestAnimationFrame(bucleAnimacion);
     deltaTiempo += (estadoActual === "PENSANDO" || estadoActual === "PROCESANDO" || sobrecargaActiva) ? 0.25 : 0.05;
 
-    actualizarSpringAvatar();
+    const m = actualizarSpringMorph(); // 0 = Esfera pura, 1 = Busto Ultron 3D
 
+    // Colores dinámicos
     redNeuronal.material.color.lerp(colorObjetivo, 0.08);
     nodosSinapticos.material.color.lerp(colorObjetivo, 0.08);
     brilloNucleo.material.color.lerp(colorObjetivo, 0.08);
 
-    const opacidadMallaObj = modoAvatarActivo ? 0.18 : 0.42;
-    const opacidadPuntosObj = modoAvatarActivo ? 0.35 : 0.95;
-    redNeuronal.material.opacity += (opacidadMallaObj - redNeuronal.material.opacity) * 0.08;
-    nodosSinapticos.material.opacity += (opacidadPuntosObj - nodosSinapticos.material.opacity) * 0.08;
+    // Visibilidad de ópticos y reactor según el progreso del morphing
+    const opacidadOpticos = Math.max(0, (m - 0.35) / 0.65);
+    const pulsoHabla = (estadoActual === "HABLANDO") ? (0.85 + Math.sin(deltaTiempo * 4.5) * 0.35) : 1.0;
 
+    if (ojoIzquierdo && ojoDerecho) {
+        ojoIzquierdo.material.opacity = opacidadOpticos * 0.95;
+        ojoDerecho.material.opacity = opacidadOpticos * 0.95;
+        const colorOjo = (estadoActual === "HABLANDO" || modoAvatarActivo) ? 0xff1e56 : 0x00f0ff;
+        ojoIzquierdo.material.color.setHex(colorOjo);
+        ojoDerecho.material.color.setHex(colorOjo);
+        ojoIzquierdo.scale.set(1.65 * pulsoHabla, 0.45 * pulsoHabla, 0.6);
+        ojoDerecho.scale.set(1.65 * pulsoHabla, 0.45 * pulsoHabla, 0.6);
+    }
+
+    if (nucleoPecho) {
+        nucleoPecho.material.opacity = opacidadOpticos * 0.85;
+        nucleoPecho.rotation.z += 0.03;
+        nucleoPecho.scale.set(pulsoHabla, pulsoHabla, 1);
+    }
+
+    // Anillos orbitales
     anillosOrbitales.forEach((anillo, idx) => {
         anillo.material.color.lerp(colorObjetivo, 0.08);
-        const mult = sobrecargaActiva ? 6.0 : (modoAvatarActivo ? 1.8 : 1.0);
+        const mult = sobrecargaActiva ? 6.5 : 1.0;
         anillo.rotation.z += anillo.userData.velBase * mult;
         anillo.rotation.x += Math.sin(deltaTiempo * 0.3 + idx) * 0.002;
-        const escalaAnillo = modoAvatarActivo ? 1.38 : (sobrecargaActiva ? 0.78 : 1.0);
-        anillo.scale.lerp(new THREE.Vector3(escalaAnillo, escalaAnillo, escalaAnillo), 0.07);
+        const escalaAnillo = 1.0 + m * 0.35 - (sobrecargaActiva ? 0.22 : 0);
+        anillo.scale.lerp(new THREE.Vector3(escalaAnillo, escalaAnillo, escalaAnillo), 0.08);
     });
 
+    // Partículas de explosión
     if (progresoExplosion > 0 && progresoExplosion < 1.0) {
         progresoExplosion += 0.018;
         const posAttr = particulasExplosion.geometry.attributes.position;
@@ -492,11 +526,10 @@ function bucleAnimacion() {
         particulasExplosion.material.opacity = Math.max(0, 1 - progresoExplosion);
     }
 
+    // Control por mano vs Rotación automática inteligente
     if (manoActiva && (Date.now() - ultimaManipulacionTs > TIMEOUT_MANO_MS)) {
         manoActiva = false;
     }
-
-    const escalaBase = modoAvatarActivo ? 1.35 : (sobrecargaActiva ? 0.72 : 1.0);
 
     if (manoActiva) {
         redNeuronal.rotation.x += (rotXObjetivo - redNeuronal.rotation.x) * SUAVIZADO_MANO;
@@ -505,37 +538,60 @@ function bucleAnimacion() {
         const nuevaEscala = escalaActual + (escalaObjetivo - escalaActual) * SUAVIZADO_MANO;
         redNeuronal.scale.set(nuevaEscala, nuevaEscala, nuevaEscala);
         nodosSinapticos.scale.set(nuevaEscala, nuevaEscala, nuevaEscala);
+    } else if (modoAvatarActivo) {
+        // En modo Ultron: mira hacia el frente con un paneo táctico suave para lucir el relieve 3D
+        const paneoY = Math.sin(deltaTiempo * 0.25) * 0.28;
+        const inclinacionX = Math.sin(deltaTiempo * 0.18) * 0.05;
+        redNeuronal.rotation.y += (paneoY - redNeuronal.rotation.y) * 0.06;
+        redNeuronal.rotation.x += (inclinacionX - redNeuronal.rotation.x) * 0.06;
     } else {
         redNeuronal.rotation.y += velocidadGiro;
         redNeuronal.rotation.x += velocidadGiro * 0.3;
-        const escalaActual = redNeuronal.scale.x;
-        if (Math.abs(escalaActual - escalaBase) > 0.001) {
-            const nuevaEscala = escalaActual + (escalaBase - escalaActual) * 0.08;
-            redNeuronal.scale.set(nuevaEscala, nuevaEscala, nuevaEscala);
-            nodosSinapticos.scale.set(nuevaEscala, nuevaEscala, nuevaEscala);
-        }
     }
 
     nodosSinapticos.rotation.y = redNeuronal.rotation.y;
     nodosSinapticos.rotation.x = redNeuronal.rotation.x;
 
+    // MORPHING 3D DE VÉRTICES (Esfera <-> Busto Ultron + Modulación de Voz en la Mandíbula)
     const posAttr = redNeuronal.geometry.attributes.position;
     const posOrig = redNeuronal.geometry.userData.posOriginales;
+    const posUltron = redNeuronal.geometry.userData.posUltron;
+    const aperturaMandibula = (modoAvatarActivo && estadoActual === "HABLANDO")
+        ? Math.abs(Math.sin(deltaTiempo * 4.5)) * 0.16
+        : 0;
 
     for (let i = 0; i < posAttr.count; i++) {
-        let x = posOrig.getX(i);
-        let y = posOrig.getY(i);
-        let z = posOrig.getZ(i);
+        const ox = posOrig.getX(i);
+        const oy = posOrig.getY(i);
+        const oz = posOrig.getZ(i);
 
-        let factorOnda = Math.sin(x * 1.5 + deltaTiempo) * Math.cos(y * 1.5 + deltaTiempo) * Math.sin(z * 1.0 + deltaTiempo);
-        let desplazamiento = 1.0 + factorOnda * amplitudOnda;
+        let ux = posUltron[i * 3];
+        let uy = posUltron[i * 3 + 1];
+        let uz = posUltron[i * 3 + 2];
 
-        posAttr.setXYZ(i, x * desplazamiento, y * desplazamiento, z * desplazamiento);
+        // Animar la mandíbula inferior del busto 3D cuando REVAN habla
+        if (aperturaMandibula > 0 && uy > -0.38 && uy < 0.08 && uz > 0.2) {
+            uy -= aperturaMandibula;
+            uz -= aperturaMandibula * 0.3;
+        }
+
+        // Interpolación suave entre esfera y escultura 3D
+        let bx = ox + (ux - ox) * m;
+        let by = oy + (uy - oy) * m;
+        let bz = oz + (uz - oz) * m;
+
+        // Onda sináptica
+        const factorOnda = Math.sin(bx * 1.5 + deltaTiempo) * Math.cos(by * 1.5 + deltaTiempo) * Math.sin(bz * 1.0 + deltaTiempo);
+        const desplazamiento = 1.0 + factorOnda * amplitudOnda;
+
+        posAttr.setXYZ(i, bx * desplazamiento, by * desplazamiento, bz * desplazamiento);
     }
     posAttr.needsUpdate = true;
 
-    let escalaBrillo = (modoAvatarActivo ? 0.4 : 1.0) + Math.sin(deltaTiempo * 2) * 0.1;
+    // Núcleo interno se integra dentro del pecho/cabeza al transformarse
+    const escalaBrillo = (1.0 - m * 0.45) + Math.sin(deltaTiempo * 2) * 0.08;
     brilloNucleo.scale.set(escalaBrillo, escalaBrillo, escalaBrillo);
+    brilloNucleo.position.y = m * 0.45;
 
     render.render(escena, camara);
 }

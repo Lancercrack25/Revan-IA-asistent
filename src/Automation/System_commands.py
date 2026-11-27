@@ -1,5 +1,6 @@
 import os
 import sys
+import ctypes
 import webbrowser
 import subprocess
 import urllib.parse
@@ -12,8 +13,6 @@ sys.dont_write_bytecode = True
 def desplegar_monitores_windows() -> bool:
     """Despliega la configuración de monitores nativos en Windows."""
     try:
-        # Lista de argumentos, sin shell=True: displayswitch.exe /extend no
-        # necesita ningún shell para ejecutarse.
         subprocess.Popen(["displayswitch.exe", "/extend"], shell=False)
         print("[SystemCommands]: Monitores de Windows configurados correctamente.")
         return True
@@ -46,24 +45,58 @@ def reproducir_video_brave(busqueda: str) -> str:
         return f"Error al abrir YouTube: {e}"
 
 
+def controlar_multimedia(accion: str) -> str:
+    """
+    Controla la reproducción multimedia global en Windows (pausar, reanudar,
+    siguiente, anterior, silenciar, subir/bajar volumen) mediante teclas
+    virtuales de hardware (VK_MEDIA_*) para funcionar aunque YouTube o Spotify
+    estén en segundo plano.
+    """
+    accion_norm = (accion or "").lower().strip()
+
+    # Códigos virtuales nativos de Windows (user32.keybd_event)
+    vk_map = {
+        "pausar": 0xB3,          # VK_MEDIA_PLAY_PAUSE
+        "pausa": 0xB3,
+        "reanudar": 0xB3,
+        "play": 0xB3,
+        "reproducir": 0xB3,
+        "detener": 0xB2,         # VK_MEDIA_STOP
+        "siguiente": 0xB0,       # VK_MEDIA_NEXT_TRACK
+        "adelantar": 0xB0,
+        "anterior": 0xB1,        # VK_MEDIA_PREV_TRACK
+        "atras": 0xB1,
+        "silenciar": 0xAD,       # VK_VOLUME_MUTE
+        "mutear": 0xAD,
+        "subir_volumen": 0xAF,   # VK_VOLUME_UP
+        "bajar_volumen": 0xAE,   # VK_VOLUME_DOWN
+    }
+
+    vk_code = vk_map.get(accion_norm)
+    if not vk_code:
+        return (
+            f"Acción multimedia '{accion}' no reconocida, Señor. "
+            f"Opciones válidas: pausar, reanudar, siguiente, anterior, silenciar, subir_volumen, bajar_volumen."
+        )
+
+    try:
+        repeticiones = 5 if accion_norm in ("subir_volumen", "bajar_volumen") else 1
+        KEYEVENTF_EXTENDEDKEY = 0x0001
+        KEYEVENTF_KEYUP = 0x0002
+
+        for _ in range(repeticiones):
+            ctypes.windll.user32.keybd_event(vk_code, 0, KEYEVENTF_EXTENDEDKEY, 0)
+            ctypes.windll.user32.keybd_event(vk_code, 0, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, 0)
+
+        return f"Control multimedia ejecutado: {accion_norm}, Señor."
+    except Exception as e:
+        return f"Error al ejecutar control multimedia '{accion_norm}': {e}"
+
 def _resolver_ruta_destino_segura(nombre_archivo: str, carpeta_destino: str, extension: str):
     """
     Lógica compartida por los generadores de Word/Excel: sanea el nombre
     de archivo, resuelve la carpeta destino, y RECHAZA cualquier ruta
     absoluta fuera del directorio del usuario.
-
-    ANTES: usaba os.path.join(home, "Desktop") a lo bruto. Si el Escritorio
-    real del usuario está redirigido por OneDrive (muy común en Windows 11
-    con cuenta Microsoft: el Escritorio real vive en
-    "OneDrive\\Escritorio", no en "Desktop"), los archivos terminaban en
-    una carpeta "Desktop" que el usuario nunca ve -mientras que
-    crear_carpeta_sistema en os_service.py sí detectaba esto
-    correctamente con obtener_ruta_escritorio()-. Ahora reutiliza esa
-    misma función, una sola fuente de verdad para "dónde está el
-    Escritorio de verdad".
-
-    Devuelve (ruta_completa, None) si todo bien, o (None, mensaje_error) si
-    se rechazó.
     """
     from src.Security.sanitizador import es_ruta_segura
     from src.Services.os_service import obtener_ruta_escritorio, normalizar_si_apunta_a_escritorio
@@ -79,10 +112,6 @@ def _resolver_ruta_destino_segura(nombre_archivo: str, carpeta_destino: str, ext
                 f"carpeta de usuario. Dígame que lo cree en Escritorio, Documentos, o "
                 f"déjeme usar la ubicación por defecto."
             )
-        # Si la ruta absoluta que armó el modelo apunta a una carpeta
-        # 'Desktop'/'Escritorio' literal, se redirige a la ubicación REAL
-        # (que puede estar en OneDrive) en vez de crear una carpeta
-        # huérfana con ese nombre.
         ruta_dir = normalizar_si_apunta_a_escritorio(carpeta_destino)
     elif carpeta_destino:
         ruta_dir = os.path.join(obtener_ruta_escritorio(), carpeta_destino)
@@ -92,19 +121,9 @@ def _resolver_ruta_destino_segura(nombre_archivo: str, carpeta_destino: str, ext
     os.makedirs(ruta_dir, exist_ok=True)
     return os.path.join(ruta_dir, nombre_archivo), None
 
-
 def crear_y_abrir_documento_word(nombre_archivo: str, contenido: str, carpeta_destino: str = None) -> str:
     """
-    Crea un archivo .docx REAL con contenido ya redactado (no un tema
-    suelto) y lo abre en Microsoft Word.
-
-    'contenido' se espera ya escrito por el LLM, con esta convención
-    simple de estructura (no es markdown completo, solo lo mínimo para
-    dar formato real en vez de un solo párrafo plano):
-      - Una línea que empiece con "# " se convierte en encabezado (H1).
-      - Una línea que empiece con "## " se convierte en encabezado (H2).
-      - Líneas en blanco separan párrafos.
-      - Líneas que empiecen con "- " se convierten en viñetas.
+    Crea un archivo .docx REAL con contenido ya redactado y lo abre en Microsoft Word.
     """
     try:
         ruta_completa, error = _resolver_ruta_destino_segura(nombre_archivo, carpeta_destino, ".docx")
@@ -140,28 +159,8 @@ def crear_y_abrir_documento_word(nombre_archivo: str, contenido: str, carpeta_de
     except Exception as e:
         return f"Error al crear el documento: {e}"
 
-
 def crear_y_abrir_hoja_excel(nombre_archivo: str, titulo: str, datos_csv: str,
                               carpeta_destino: str = None) -> str:
-    """
-    Crea un archivo .xlsx REAL a partir de datos en formato CSV simple
-    (una fila por línea, valores separados por comas, primera línea =
-    encabezados), lo formatea con encabezados en negrita y ancho de
-    columna automático, y lo abre en Excel.
-
-    ANTES: recibía 'encabezados' y 'filas' como parámetros separados,
-    'filas' siendo una lista de listas (JSON anidado). Un modelo de
-    function-calling chico (Llama 3.1 8B) es notablemente menos confiable
-    generando arrays anidados correctamente -en la práctica, la tool
-    fallaba en silencio o el modelo ni la invocaba-. Un solo string en
-    formato CSV es tan simple de generar como el 'contenido' de Word (que
-    sí funciona bien), así que se unificó a ese patrón.
-
-    Ejemplo de datos_csv esperado:
-        "Producto,Precio Tienda A,Precio Tienda B
-Laptop X,18000,17500
-Mouse Y,350,400"
-    """
     try:
         import csv
         import io
@@ -242,7 +241,6 @@ def lanzar_aplicacion_usuario(nombre_app: str) -> str:
         return f"Señor, no puedo procesar ese nombre de aplicación: {err_sanit}"
 
     try:
-        # 1. Aplicaciones conocidas / URIs / Protocolos
         if any(k in nombre_clean for k in ["calc", "calculadora"]):
             subprocess.Popen(["calc.exe"], shell=False)
             return "Calculadora abierta, Señor."
@@ -272,11 +270,10 @@ def lanzar_aplicacion_usuario(nombre_app: str) -> str:
             os.startfile("xbox:")
             return "Iniciando xbox, Señor."
 
-        # 2. Búsqueda automática de accesos directos (.lnk) en el Menú Inicio de Windows
         rutas_menu_inicio = [
             os.path.expanduser("~\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs"),
             "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs",
-            os.path.join(os.path.expanduser("~"), "Desktop")  # Escritorio
+            os.path.join(os.path.expanduser("~"), "Desktop")
         ]
 
         for ruta in rutas_menu_inicio:
@@ -298,9 +295,7 @@ def lanzar_aplicacion_usuario(nombre_app: str) -> str:
 
 def lanzar_videojuego(nombre_juego: str) -> str:
     """
-    Lanza un videojuego específico (ej: Minecraft, GTA, Valorant). 
-    Si la entrada resulta ser una aplicación, launcher o comando del sistema (ej: Steam, Discord, Chrome),
-    se redirige automáticamente sin fallar.
+    Lanza un videojuego específico (ej: Minecraft, GTA, Valorant).
     """
     try:
         nombre_juego = sanitizar_o_rechazar(nombre_juego, contexto="nombre de videojuego")
@@ -309,7 +304,6 @@ def lanzar_videojuego(nombre_juego: str) -> str:
 
     nombre = nombre_juego.lower().strip()
 
-    # 1. Atajos directos para ejecutables con protocolo URI
     if "minecraft" in nombre:
         try:
             os.startfile("minecraft:")
@@ -355,6 +349,7 @@ def ejecutar_aplicacion_office(app: str) -> str:
 __all__ = [
     "buscar_en_navegador_sistema",
     "reproducir_video_brave",
+    "controlar_multimedia",
     "lanzar_aplicacion_usuario",
     "lanzar_videojuego",
     "desplegar_monitores_windows",

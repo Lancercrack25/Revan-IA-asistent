@@ -62,7 +62,8 @@ PALABRAS_CLAVE_ACCION = [
     "teams", "outlook", "vscode", "meet", "drive", "trabajo",
     "imagen", "dibujar", "sensor", "electronica", "hardware", "placa", "microcontrolador",
     "componente", "pin", "voltaje", "circuito", "gpio","rendimiento", "productividad", "cpu", "ram", "memoria",
-    "reporte", "metricas", "optimiza", "recursos", "sistema"
+    "reporte", "metricas", "optimiza", "recursos", "sistema","forma", "revela", "muestrate", "apariencia", "holograma",
+    "pausa", "pausar", "reanuda", "reanudar", "siguiente", "anterior", "silencia", "volumen"
 ]
 
 def quitar_acentos(texto: str) -> str:
@@ -411,6 +412,30 @@ def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
         if "hora de trabajar" in orden_limpia_sin_acentos:
             reproducir_sfx("modules", "Automation")
             _hablar_y_mostrar(abrir_vscode())
+            return
+
+        # --- MÓDULO VERDADERA FORMA (HOLOGRAMA ULTRON 3D) ---
+        if "verdadera forma" in orden_limpia_sin_acentos or "forma real" in orden_limpia_sin_acentos:
+            from src.Creative_agent.creative_agent import generar_avatar_verdadera_forma
+            from src.Interfaces.servidor import transmitir_verdadera_forma_desde_hilo_externo
+
+            activar = not any(p in orden_limpia_sin_acentos for p in ["oculta", "vuelve", "normal", "esconde", "desactiva"])
+            regenerar = any(p in orden_limpia_sin_acentos for p in ["nueva", "regenera", "cambia", "otro estilo"])
+
+            if activar:
+                sincronizar_estado_esfera("PROCESANDO", "#ff0055")
+                ruta_local = os.path.join(os.path.dirname(os.path.abspath(__file__)), "src", "Interfaces", "web", "revan_true_form.png")
+                if regenerar or not os.path.exists(ruta_local):
+                    hablar_filler(f"Sintetizando proyección holográfica de mi verdadera forma, {titulo}...")
+                    url_web = generar_avatar_verdadera_forma(estilo=orden_limpia if regenerar else "")
+                else:
+                    url_web = "/static/revan_true_form.png"
+
+                transmitir_verdadera_forma_desde_hilo_externo(activar=True, imagen_url=url_web)
+                _hablar_y_mostrar(f"Proyección holográfica desplegada en el Núcleo 3D, {titulo}.")
+            else:
+                transmitir_verdadera_forma_desde_hilo_externo(activar=False)
+                _hablar_y_mostrar(f"Holograma replegado. Núcleo neuronal estándar restaurado, {titulo}.")
             return
         # --- 2. MÓDULO RECONOCIMIENTO DE MÚSICA / CANCIONES ---
         palabras_reconocer_cancion = [
