@@ -910,6 +910,50 @@ function secuenciaArranque() {
 }
 
 
+// Subtítulos: lo que dice el usuario y lo que responde Revan, visible en la vista 3D
+let timerSubtitulo = null;
+let animSubtitulo = null;
+function mostrarSubtitulo(rol, texto) {
+    const cont = capaFx("fx-caption");
+    if (!cont || !texto) return;
+    const r = String(rol || "").toLowerCase();
+    const esRevan = r.includes("revan");
+    const esUsuario = r.includes("usuario") || r.includes("user");
+    if (!esRevan && !esUsuario) return;
+
+    let txt = String(texto).replace(/\s+/g, " ").trim();
+    if (txt.length > 260) txt = txt.slice(0, 257) + "…";
+
+    cont.className = "fx-layer " + (esRevan ? "fx-cap-revan" : "fx-cap-user");
+    cont.innerHTML = "";
+    const etiqueta = document.createElement("span");
+    etiqueta.className = "fx-cap-tag";
+    etiqueta.textContent = esRevan ? "REVAN" : "TÚ";
+    const cuerpo = document.createElement("span");
+    cuerpo.className = "fx-cap-body";
+    cont.append(etiqueta, cuerpo);
+
+    clearTimeout(timerSubtitulo);
+    if (animSubtitulo) { try { animSubtitulo.stop(); } catch (e) {} }
+    cont.style.opacity = "1";
+
+    if (M && !REDUCIR_MOVIMIENTO && esRevan) {
+        // Efecto de escritura para las respuestas de Revan
+        animSubtitulo = M.animate(0, txt.length, {
+            duration: Math.min(2.6, txt.length * 0.022), ease: "linear",
+            onUpdate: v => { cuerpo.textContent = txt.slice(0, Math.floor(v)); }
+        });
+        M.animate(cont, { opacity: [0, 1], filter: ["blur(6px)", "blur(0px)"] }, { duration: 0.35 });
+    } else {
+        cuerpo.textContent = txt;
+    }
+
+    timerSubtitulo = setTimeout(() => {
+        if (M) M.animate(cont, { opacity: [1, 0] }, { duration: 0.6 });
+        else cont.style.opacity = "0";
+    }, Math.max(4000, txt.length * 70));
+}
+
 function generarPolvoCosmico() {
     const geoFondo = new THREE.BufferGeometry();
     const cantidad = 300;
@@ -959,6 +1003,15 @@ function conectarServidorCore() {
                 ocultarVerdaderaForma();
                 return;
             }
+
+            if (comando.tipo === "chat") {
+                mostrarSubtitulo(comando.rol, comando.texto);
+                return;
+            }
+
+            // Rendimiento, respuestas de coder/creative, etc. NO son cambios de estado:
+            // antes reseteaban la esfera a ESPERA cada 4 s e interrumpían escuchar/pensar/hablar
+            if (comando.tipo !== "estado") return;
 
             const estadoPrevio = estadoActual;
             estadoActual = comando.estado || "ESPERA";

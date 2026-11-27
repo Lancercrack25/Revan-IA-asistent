@@ -335,5 +335,4 @@ def _analizar_frame_con_llava(frame) -> str:
 
 def analizar_entorno_vision() -> str:
     from src.Camara.open_camera import revan_cam
-
     return revan_cam.capturar_y_analizar(duracion_segundos=3.0)

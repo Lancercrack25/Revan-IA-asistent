@@ -181,9 +181,14 @@ async def websocket_endpoint(websocket: WebSocket):
 
             except json.JSONDecodeError:
                 pass
+            except Exception as e:
+                # Un error en un manejador ya no cierra el canal en silencio
+                print(f"[WebSocket]: Error procesando el mensaje: {e}")
 
-    except (WebSocketDisconnect, Exception):
+    except WebSocketDisconnect:
         pass
+    except Exception as e:
+        print(f"[WebSocket]: Conexión cerrada por error: {e}")
     finally:
         conexiones_activas.discard(websocket)
         print("[WebSocket]: Cliente desconectado.")
