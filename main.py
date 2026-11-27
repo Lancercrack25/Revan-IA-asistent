@@ -377,7 +377,6 @@ def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
 
         hablar_sincronizado(_hablar)
         ultima_interaccion = time.time()
-
     try:
         # --- 1. SALUDOS BÁSICOS ---
         saludos_basicos = [
@@ -385,7 +384,7 @@ def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
             "como estas", "hola como estas", "como estas revan", "que tal", "hola como estas ?", "que rollo", "que onda", "que pedo"
         ]
         if orden_limpia_sin_acentos.strip().rstrip("?") in saludos_basicos:
-            print("[Escudo Local]: Saludo común detectado. Respondiendo localmente sin gastar tokens.")
+            print("Saludo común detectado. Respondiendo localmente sin gastar tokens.")
             _hablar_y_mostrar(f"Sistemas nominales y en línea, {titulo}. ¿En qué puedo ayudarle hoy?")
             return
 
