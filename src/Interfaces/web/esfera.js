@@ -1,6 +1,7 @@
 let escena, camara, render, redNeuronal, nodosSinapticos, brilloNucleo;
-let grupoUltron, mandibulaInferior, opticosUltron, nucleoBocaUltron, reactorPecho, anilloHudCabeza;
+let grupoRevan, mandibulaInferior, opticosRevan, nucleoBocaRevan, reactorPecho, anilloHudCabeza;
 let piezasEnsamblaje = [];
+let materialesReactivos = [];
 let anillosOrbitales = [];
 let particulasExplosion, velocidadesExplosion;
 
@@ -78,8 +79,8 @@ function inicializarEsfera() {
     brilloNucleo = new THREE.Mesh(geoBrillo, matBrillo);
     escena.add(brilloNucleo);
 
-    // 3. Busto Mecánico de Nivel Cinemático (Ultron Prime + Torso + Reactor)
-    construirBustoUltronAAA();
+    // 3. Busto de Revan (cabeza de acero, ojos rojos, cables de nuca, reactor)
+    construirBustoRevan();
 
     // 4. Anillos Giroscópicos & Partículas
     crearAnillosOrbitales();
@@ -91,418 +92,346 @@ function inicializarEsfera() {
     conectarServidorCore();
 }
 
-function construirBustoUltronAAA() {
-    grupoUltron = new THREE.Group();
-    grupoUltron.visible = false;
-    escena.add(grupoUltron);
+function construirBustoRevan() {
+    grupoRevan = new THREE.Group();
+    grupoRevan.visible = false;
+    escena.add(grupoRevan);
     piezasEnsamblaje = [];
+    materialesReactivos = [];
 
-    // Materiales PBR de Titanio Oscuro + Filos de Circuito Neón
-    const matTitanioOscuro = new THREE.MeshStandardMaterial({
-        color: 0x141c26,
-        metalness: 0.94,
-        roughness: 0.20,
-        side: THREE.DoubleSide
+    // ---------------------------------------------------------------
+    // MATERIALES: acero gris plateado de robot clásico + detalles emisivos
+    // ---------------------------------------------------------------
+    // Versiones con facetas (placas planas) para el casco y versiones lisas para tubos y anillos
+    const matCromo = new THREE.MeshStandardMaterial({
+        color: 0x9aa3ae, metalness: 1.0, roughness: 0.2, envMapIntensity: 1.3, flatShading: true, side: THREE.DoubleSide
     });
-
-    const matTitanioPlata = new THREE.MeshStandardMaterial({
-        color: 0x2c3b4e,
-        metalness: 0.96,
-        roughness: 0.15,
-        side: THREE.DoubleSide
+    const matAcero = new THREE.MeshStandardMaterial({
+        color: 0x4b535e, metalness: 0.96, roughness: 0.3, envMapIntensity: 1.25, flatShading: true, side: THREE.DoubleSide
     });
-
-    const matFilosCian = new THREE.LineBasicMaterial({
-        color: 0x00f0ff,
-        transparent: true,
-        opacity: 0.48,
-        blending: THREE.AdditiveBlending
+    const matCromoLiso = new THREE.MeshStandardMaterial({
+        color: 0x9aa3ae, metalness: 1.0, roughness: 0.2, envMapIntensity: 1.3, side: THREE.DoubleSide
     });
-
-    const matPlasmaRojo = new THREE.MeshBasicMaterial({
-        color: 0xff1744,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.98,
-        blending: THREE.AdditiveBlending
+    const matSutura = new THREE.LineBasicMaterial({ color: 0x06080c, transparent: true, opacity: 0.8 });
+    const matGunmetal = new THREE.MeshStandardMaterial({
+        color: 0x262e3a, metalness: 0.92, roughness: 0.34, envMapIntensity: 1.1, side: THREE.DoubleSide
     });
-
-    const matPlasmaCian = new THREE.MeshBasicMaterial({
-        color: 0x00f0ff,
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.9,
-        blending: THREE.AdditiveBlending
+    const matCable = new THREE.MeshStandardMaterial({
+        color: 0x161b24, metalness: 0.7, roughness: 0.45, envMapIntensity: 0.9
     });
+    const matBorde = new THREE.LineBasicMaterial({
+        color: 0x00f0ff, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending
+    });
+    const crearEmisivo = (color, opacidad, reactivo) => {
+        const m = new THREE.MeshBasicMaterial({
+            color, side: THREE.DoubleSide, transparent: true, opacity: opacidad, blending: THREE.AdditiveBlending
+        });
+        if (reactivo) materialesReactivos.push(m);
+        return m;
+    };
+    // Ojos y boca en rojo ámbar (identidad del robot); el resto del trim sigue el color del estado
+    const matOjo = crearEmisivo(0xff1f3a, 1.0, false);
+    const matOjoHalo = crearEmisivo(0xff5a1f, 0.26, false);
+    const matOjoNucleo = crearEmisivo(0xffffff, 0.95, false);
+    const matBoca = crearEmisivo(0xff3b1a, 0.9, false);
+    const matBocaBarra = crearEmisivo(0xff3b1a, 0.65, false);
+    const matRanura = crearEmisivo(0x00f0ff, 0.5, true);
 
-    // Iluminación Cinematográfica de 3 Puntos
-    const keyLight = new THREE.DirectionalLight(0xeefaff, 3.2);
-    keyLight.position.set(3, 5, 6);
-    grupoUltron.add(keyLight);
+    // Entorno de estudio oscuro con softboxes: el metal refleja líneas nítidas de luz
+    try {
+        const entorno = new THREE.Scene();
+        entorno.add(new THREE.Mesh(new THREE.SphereGeometry(20, 24, 16),
+            new THREE.MeshBasicMaterial({ color: 0x04070d, side: THREE.BackSide })));
+        const panel = (color, w, h, x, y, z) => {
+            const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
+                new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+            m.position.set(x, y, z);
+            m.lookAt(0, 0, 0);
+            entorno.add(m);
+        };
+        panel(0xffffff, 6, 4, 6, 8, 8);
+        panel(0xffffff, 12, 1.2, 0, 13, 1);
+        panel(0x3aa0b8, 2.5, 16, -12, 2, -4);
+        panel(0xff5a2a, 2.5, 16, 12, 0, -6);
+        panel(0x24405f, 14, 3, 0, -7, 6);
+        const pmrem = new THREE.PMREMGenerator(render);
+        const mapaEntorno = pmrem.fromScene(entorno, 0.02).texture;
+        [matCromo, matAcero, matCromoLiso, matGunmetal, matCable].forEach(m => { m.envMap = mapaEntorno; });
+        pmrem.dispose();
+    } catch (e) {
+        console.warn("Sin mapa de entorno:", e);
+    }
 
-    const rimLightCian = new THREE.DirectionalLight(0x00e5ff, 2.8);
-    rimLightCian.position.set(-5, 3, -3);
-    grupoUltron.add(rimLightCian);
+    // ---------------------------------------------------------------
+    // ILUMINACIÓN
+    // ---------------------------------------------------------------
+    const luzClave = new THREE.DirectionalLight(0xffffff, 2.2);
+    luzClave.position.set(3, 5, 6);
+    grupoRevan.add(luzClave);
+    const luzCian = new THREE.DirectionalLight(0x00e5ff, 1.3);
+    luzCian.position.set(-5, 3, -3);
+    grupoRevan.add(luzCian);
+    const luzMagenta = new THREE.DirectionalLight(0xff4a2a, 1.7);
+    luzMagenta.position.set(5, -1, -3);
+    grupoRevan.add(luzMagenta);
+    const luzOjos = new THREE.PointLight(0xff3a2a, 2.4, 4.5);   // los ojos tiñen la cara de rojo
+    luzOjos.position.set(0, 1.0, 2.0);
+    grupoRevan.add(luzOjos);
+    const luzPecho = new THREE.PointLight(0x00f0ff, 3.0, 5);
+    luzPecho.position.set(0, -1.5, 1.7);
+    grupoRevan.add(luzPecho);
+    grupoRevan.add(new THREE.AmbientLight(0x1a2a40, 1.2));
 
-    const rimLightCarmesi = new THREE.DirectionalLight(0xff0055, 2.2);
-    rimLightCarmesi.position.set(5, -2, -2);
-    grupoUltron.add(rimLightCarmesi);
+    // ---------------------------------------------------------------
+    // HELPERS
+    // ---------------------------------------------------------------
+    const CY = 0.62, RX = 1.10, RY = 1.36, RZ = 1.18, ESC = 1.05;
+    // Por debajo del centro la cara se estrecha hasta una barbilla en punta
+    const tNeg = y => Math.max(-1, Math.min(0, (y - CY) / (RY * ESC)));
+    const zPlaca = (x, y) => {
+        const t = tNeg(y);
+        const a = x / (RX * ESC * (1 + 0.38 * t)), b = (y - CY) / (RY * ESC);
+        const q = 1 - a * a - b * b;
+        return q > 0 ? RZ * ESC * (1 + 0.15 * t) * Math.sqrt(q) : 0;
+    };
+    function afilar(geo, ry) {
+        const p = geo.attributes.position;
+        for (let i = 0; i < p.count; i++) {
+            const t = Math.max(-1, Math.min(0, p.getY(i) / ry));
+            p.setX(i, p.getX(i) * (1 + 0.38 * t));
+            p.setZ(i, p.getZ(i) * (1 + 0.15 * t));
+        }
+        p.needsUpdate = true;
+    }
 
-    const luzInternaBoca = new THREE.PointLight(0xff1744, 3.0, 4.5);
-    luzInternaBoca.position.set(0, 0.25, 1.5);
-    grupoUltron.add(luzInternaBoca);
-
-    const luzInternaPecho = new THREE.PointLight(0x00f0ff, 3.5, 5.5);
-    luzInternaPecho.position.set(0, -1.65, 1.5);
-    grupoUltron.add(luzInternaPecho);
-
-    const ambient = new THREE.AmbientLight(0x182638, 1.8);
-    grupoUltron.add(ambient);
-
-    /**
-     * Crea una pieza blindada con biselado metálico y líneas de circuito limpias (sin triángulos feos)
-     * y registra su vector de vuelo para la animación de ensamblaje.
-     */
-    function crearPlacaArmadura(geo, material, posFinal, rotFinal, offsetVuelo, padre = grupoUltron) {
-        geo.computeVertexNormals();
-        const contenedor = new THREE.Group();
-        const mallaSolida = new THREE.Mesh(geo, material);
-
-        // EdgesGeometry a 28 grados: dibuja ÚNICAMENTE los bordes estructurales afilados
-        const edgesGeo = new THREE.EdgesGeometry(geo, 28);
-        const lineasBorde = new THREE.LineSegments(edgesGeo, matFilosCian);
-
-        contenedor.add(mallaSolida);
-        contenedor.add(lineasBorde);
-
-        contenedor.position.copy(posFinal);
-        contenedor.rotation.set(rotFinal.x, rotFinal.y, rotFinal.z);
-        padre.add(contenedor);
-
+    function crearPieza(geo, material, pos, rot, vuelo, padre, bordes, suturas) {
+        const cont = new THREE.Group();
+        cont.add(new THREE.Mesh(geo, material));
+        if (bordes) cont.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 28), matBorde));
+        if (suturas) cont.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 5), matSutura));
+        cont.position.copy(pos);
+        cont.rotation.set(rot.x, rot.y, rot.z);
+        (padre || grupoRevan).add(cont);
         piezasEnsamblaje.push({
-            obj: contenedor,
-            posFinal: posFinal.clone(),
-            rotFinal: rotFinal.clone(),
-            offsetVuelo: offsetVuelo.clone()
+            obj: cont, posFinal: pos.clone(), rotFinal: rot.clone(), offsetVuelo: vuelo.clone()
         });
-        return contenedor;
+        return cont;
     }
 
-    // =========================================================================
-    // 1. CRÁNEO BLINDADO (Domo + Placas Laterales + Cresta Doble)
-    // =========================================================================
-    const geoDomo = new THREE.SphereGeometry(1.18, 40, 32, 0, Math.PI * 2, 0, Math.PI * 0.58);
-    geoDomo.scale(0.92, 1.15, 1.12);
-    crearPlacaArmadura(
-        geoDomo,
-        matTitanioOscuro,
-        new THREE.Vector3(0, 0.72, -0.08),
-        new THREE.Euler(0.08, 0, 0),
-        new THREE.Vector3(0, 3.8, -2.5)
-    );
-
-    // Cresta central doble de titanio pulido
-    const shapeCresta = new THREE.Shape();
-    shapeCresta.moveTo(-0.85, 0);
-    shapeCresta.quadraticCurveTo(0, 0.34, 0.92, 0.05);
-    shapeCresta.lineTo(0.85, -0.12);
-    shapeCresta.quadraticCurveTo(0, 0.14, -0.82, -0.12);
-    shapeCresta.closePath();
-
-    const geoCresta = new THREE.ExtrudeGeometry(shapeCresta, {
-        depth: 0.16,
-        bevelEnabled: true,
-        bevelThickness: 0.03,
-        bevelSize: 0.03,
-        bevelSegments: 2
-    });
-    geoCresta.center();
-    crearPlacaArmadura(
-        geoCresta,
-        matTitanioPlata,
-        new THREE.Vector3(0, 1.72, -0.06),
-        new THREE.Euler(0.12, Math.PI / 2, 0),
-        new THREE.Vector3(0, 4.5, 0)
-    );
-
-    // =========================================================================
-    // 2. VISERA FRONTAL Y CEÑO SUPER-AGRESIVO EN "V"
-    // =========================================================================
-    [-1, 1].forEach(lado => {
-        const shapeFrente = new THREE.Shape();
-        shapeFrente.moveTo(0, -0.12);
-        shapeFrente.lineTo(lado * 0.88, 0.24);
-        shapeFrente.lineTo(lado * 0.76, 0.78);
-        shapeFrente.lineTo(0, 0.62);
-        shapeFrente.closePath();
-
-        const geoFrente = new THREE.ExtrudeGeometry(shapeFrente, {
-            depth: 0.22,
-            bevelEnabled: true,
-            bevelThickness: 0.04,
-            bevelSize: 0.04,
-            bevelSegments: 2
-        });
-
-        crearPlacaArmadura(
-            geoFrente,
-            matTitanioPlata,
-            new THREE.Vector3(lado * 0.02, 0.76, 0.98),
-            new THREE.Euler(-0.14, lado * 0.34, 0),
-            new THREE.Vector3(lado * 3.2, 2.2, 3.5)
-        );
-    });
-
-    // =========================================================================
-    // 3. ANTENAS / ALETAS CURVAS ICÓNICAS DE ULTRON EN LAS SIENES
-    // =========================================================================
-    [-1, 1].forEach(lado => {
-        const shapeAleta = new THREE.Shape();
-        shapeAleta.moveTo(0, -0.32);
-        shapeAleta.quadraticCurveTo(0.32, -0.05, 0.38, 0.68);
-        shapeAleta.quadraticCurveTo(0.24, 1.12, -0.06, 1.32);
-        shapeAleta.quadraticCurveTo(0.08, 0.52, -0.08, -0.22);
-        shapeAleta.closePath();
-
-        const geoAleta = new THREE.ExtrudeGeometry(shapeAleta, {
-            depth: 0.11,
-            bevelEnabled: true,
-            bevelThickness: 0.025,
-            bevelSize: 0.025,
-            bevelSegments: 3
-        });
-
-        crearPlacaArmadura(
-            geoAleta,
-            matTitanioPlata,
-            new THREE.Vector3(lado * 1.16, 0.68, -0.02),
-            new THREE.Euler(-0.16, lado * (Math.PI / 2 - 0.22), lado * -0.12),
-            new THREE.Vector3(lado * 4.8, 1.4, -1.0)
-        );
-
-        // Turbina/Núcleo luminoso en la articulación de cada sien
-        const geoTurbina = new THREE.RingGeometry(0.11, 0.21, 24);
-        const turbina = new THREE.Mesh(geoTurbina, matPlasmaCian);
-        turbina.position.set(lado * 1.24, 0.58, 0.08);
-        turbina.rotation.y = lado * (Math.PI / 2 - 0.18);
-        grupoUltron.add(turbina);
-    });
-
-    // =========================================================================
-    // 4. ÓPTICOS TRIANGULARES RASGADOS + HALO DE ENERGÍA
-    // =========================================================================
-    opticosUltron = new THREE.Group();
-    grupoUltron.add(opticosUltron);
-
-    [-1, 1].forEach(lado => {
-        const shapeOjo = new THREE.Shape();
-        shapeOjo.moveTo(0.02, -0.05);
-        shapeOjo.quadraticCurveTo(lado * 0.26, -0.01, lado * 0.58, 0.19);
-        shapeOjo.quadraticCurveTo(lado * 0.36, -0.02, lado * 0.06, -0.12);
-        shapeOjo.closePath();
-
-        const geoOjo = new THREE.ShapeGeometry(shapeOjo);
-        const ojo = new THREE.Mesh(geoOjo, matPlasmaRojo);
-        ojo.position.set(lado * 0.09, 0.62, 1.22);
-        ojo.rotation.set(0.05, lado * 0.36, 0);
-        opticosUltron.add(ojo);
-
-        // Pupila blanca incandescente en el centro del ojo
-        const ojoNucleo = new THREE.Mesh(geoOjo, new THREE.MeshBasicMaterial({
-            color: 0xffffff,
-            side: THREE.DoubleSide,
-            transparent: true,
-            opacity: 0.85,
-            blending: THREE.AdditiveBlending
-        }));
-        ojoNucleo.scale.set(0.55, 0.45, 1);
-        ojoNucleo.position.set(lado * 0.16, 0.62, 1.23);
-        ojoNucleo.rotation.set(0.05, lado * 0.36, 0);
-        opticosUltron.add(ojoNucleo);
-    });
-
-    // =========================================================================
-    // 5. PÓMULOS ANGULARES BLINDADOS Y TABIQUE NASAL
-    // =========================================================================
-    const geoTabique = new THREE.ConeGeometry(0.18, 0.68, 4);
-    geoTabique.rotateY(Math.PI / 4);
-    crearPlacaArmadura(
-        geoTabique,
-        matTitanioPlata,
-        new THREE.Vector3(0, 0.44, 1.18),
-        new THREE.Euler(-0.22, 0, 0),
-        new THREE.Vector3(0, 0, 4.2)
-    );
-
-    [-1, 1].forEach(lado => {
-        const shapePomulo = new THREE.Shape();
-        shapePomulo.moveTo(0, 0.15);
-        shapePomulo.lineTo(lado * 0.78, 0.34);
-        shapePomulo.lineTo(lado * 0.66, -0.26);
-        shapePomulo.lineTo(lado * 0.14, -0.22);
-        shapePomulo.closePath();
-
-        const geoPomulo = new THREE.ExtrudeGeometry(shapePomulo, {
-            depth: 0.24,
-            bevelEnabled: true,
-            bevelThickness: 0.04,
-            bevelSize: 0.04,
-            bevelSegments: 2
-        });
-
-        crearPlacaArmadura(
-            geoPomulo,
-            matTitanioOscuro,
-            new THREE.Vector3(lado * 0.14, 0.32, 0.94),
-            new THREE.Euler(0.08, lado * 0.46, lado * -0.08),
-            new THREE.Vector3(lado * 3.8, -0.5, 3.2)
-        );
-    });
-
-    // =========================================================================
-    // 6. REJILLA BUCAL LUMINOSA + MANDÍBULA HIDRÁULICA ARTICULADA
-    // =========================================================================
-    nucleoBocaUltron = new THREE.Group();
-    nucleoBocaUltron.position.set(0, 0.02, 1.05);
-    grupoUltron.add(nucleoBocaUltron);
-
-    const shapeBoca = new THREE.Shape();
-    shapeBoca.moveTo(-0.46, -0.14);
-    shapeBoca.quadraticCurveTo(0, 0.10, 0.46, -0.14);
-    shapeBoca.quadraticCurveTo(0, -0.06, -0.46, -0.14);
-
-    const luzBoca = new THREE.Mesh(new THREE.ShapeGeometry(shapeBoca), matPlasmaRojo);
-    nucleoBocaUltron.add(luzBoca);
-
-    for (let b = -3; b <= 3; b++) {
-        const geoDiente = new THREE.CylinderGeometry(0.022, 0.022, 0.22, 8);
-        const diente = new THREE.Mesh(geoDiente, matTitanioPlata);
-        diente.position.set(b * 0.11, -0.04 - Math.abs(b) * 0.014, 0.03);
-        nucleoBocaUltron.add(diente);
+    function crearDecal(lado, x0, x1, yFn, grosorFn, material, origen, offset) {
+        const N = 18, pos = [], idx = [];
+        for (let i = 0; i <= N; i++) {
+            const t = i / N;
+            const x = x0 + (x1 - x0) * t;
+            const y = yFn(t);
+            const h = grosorFn(t) / 2;
+            [y + h, y - h].forEach(yy => {
+                const wx = lado * x;
+                pos.push(wx - origen.x, yy - origen.y, zPlaca(wx, yy) + (offset || 0.012) - origen.z);
+            });
+            if (i < N) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        g.setIndex(idx);
+        return new THREE.Mesh(g, material);
     }
 
+    const V0 = new THREE.Vector3(0, 0, 0);
+
+    // ---------------------------------------------------------------
+    // 1. CRÁNEO DE ACERO + CRESTA SAGITAL
+    // ---------------------------------------------------------------
+    const geoCraneo = new THREE.SphereGeometry(1, 16, 11);
+    geoCraneo.scale(RX, RY, RZ);
+    afilar(geoCraneo, RY);
+    crearPieza(geoCraneo, matAcero, new THREE.Vector3(0, CY, 0), new THREE.Euler(0, 0, 0),
+        new THREE.Vector3(0, 4.0, -2.5), grupoRevan, false, true);
+
+    // Discos mecánicos en las sienes (sensores)
+    [-1, 1].forEach(lado => {
+        const geoDisco = new THREE.CylinderGeometry(0.44, 0.44, 0.14, 28);
+        geoDisco.rotateZ(Math.PI / 2);
+        crearPieza(geoDisco, matCromoLiso, new THREE.Vector3(lado * 1.14, 0.78, -0.05), new THREE.Euler(0, 0, 0),
+            new THREE.Vector3(lado * 4.0, 0.5, 0));
+        const geoCentro = new THREE.CylinderGeometry(0.21, 0.21, 0.18, 22);
+        geoCentro.rotateZ(Math.PI / 2);
+        crearPieza(geoCentro, matGunmetal, new THREE.Vector3(lado * 1.20, 0.78, -0.05), new THREE.Euler(0, 0, 0),
+            new THREE.Vector3(lado * 4.0, 0.5, 0));
+        const geoAnillo = new THREE.TorusGeometry(0.31, 0.026, 10, 44);
+        geoAnillo.rotateY(Math.PI / 2);
+        const anillo = new THREE.Mesh(geoAnillo, matRanura);
+        anillo.position.set(lado * 1.225, 0.78, -0.05);
+        grupoRevan.add(anillo);
+    });
+
+    // ---------------------------------------------------------------
+    // 2. ROSTRO: placa facial, mandíbula articulada, cejas y nariz
+    // ---------------------------------------------------------------
+    const phiIni = Math.PI / 2 - 0.62, phiLen = 1.24;
+    const geoPlaca = new THREE.SphereGeometry(1, 8, 9, phiIni, phiLen, 0.50, 1.55);
+    geoPlaca.scale(RX * ESC, RY * ESC, RZ * ESC);
+    afilar(geoPlaca, RY * ESC);
+    crearPieza(geoPlaca, matCromo, new THREE.Vector3(0, CY, 0), new THREE.Euler(0, 0, 0),
+        new THREE.Vector3(0, 1.5, 6.0), grupoRevan, true, true);
+
+    const BISAGRA = new THREE.Vector3(0, 0.02, 0.30);
     mandibulaInferior = new THREE.Group();
-    mandibulaInferior.position.set(0, -0.12, 0.15);
-    grupoUltron.add(mandibulaInferior);
+    mandibulaInferior.position.copy(BISAGRA);
+    grupoRevan.add(mandibulaInferior);
+    const geoMandibula = new THREE.SphereGeometry(1, 8, 4, phiIni, phiLen, 2.05, 0.60);
+    geoMandibula.scale(RX * ESC, RY * ESC, RZ * ESC);
+    afilar(geoMandibula, RY * ESC);
+    crearPieza(geoMandibula, matCromo, new THREE.Vector3(0, CY - BISAGRA.y, -BISAGRA.z),
+        new THREE.Euler(0, 0, 0), new THREE.Vector3(0, -3.5, 3.0), mandibulaInferior, true, true);
 
-    const shapeMenton = new THREE.Shape();
-    shapeMenton.moveTo(-0.44, 0.06);
-    shapeMenton.lineTo(0.44, 0.06);
-    shapeMenton.lineTo(0.24, -0.36);
-    shapeMenton.lineTo(-0.24, -0.36);
-    shapeMenton.closePath();
-
-    const geoMenton = new THREE.ExtrudeGeometry(shapeMenton, {
-        depth: 0.34,
-        bevelEnabled: true,
-        bevelThickness: 0.04,
-        bevelSize: 0.04,
-        bevelSegments: 2
-    });
-    geoMenton.center();
-    crearPlacaArmadura(
-        geoMenton,
-        matTitanioPlata,
-        new THREE.Vector3(0, -0.16, 0.86),
-        new THREE.Euler(-0.18, 0, 0),
-        new THREE.Vector3(0, -3.5, 3.2),
-        mandibulaInferior
-    );
-
-    // =========================================================================
-    // 7. CUELLO CON PISTONES HIDRÁULICOS Y CORAZA PECTORAL CON REACTOR
-    // =========================================================================
-    // Columna central del cuello
-    const geoCuello = new THREE.CylinderGeometry(0.44, 0.58, 0.92, 16);
-    crearPlacaArmadura(
-        geoCuello,
-        matTitanioOscuro,
-        new THREE.Vector3(0, -0.82, -0.08),
-        new THREE.Euler(0.06, 0, 0),
-        new THREE.Vector3(0, -2.5, -2.5)
-    );
-
-    // Pistones laterales del cuello
+    // Mandíbulas curvas (colmillos mecánicos) a los lados de la boca; se mueven con la mandíbula
     [-1, 1].forEach(lado => {
-        const geoPiston = new THREE.CylinderGeometry(0.07, 0.09, 0.88, 12);
-        crearPlacaArmadura(
-            geoPiston,
-            matTitanioPlata,
-            new THREE.Vector3(lado * 0.42, -0.82, 0.16),
-            new THREE.Euler(0.15, 0, lado * -0.18),
-            new THREE.Vector3(lado * 2.5, -2.5, 1.5)
-        );
+        const pt = (x, y, dz) => new THREE.Vector3(lado * x, y, zPlaca(x, y) + dz);
+        const curvaColmillo = new THREE.CatmullRomCurve3([
+            pt(0.54, 0.16, 0.02), pt(0.62, -0.08, 0.10), pt(0.52, -0.38, 0.17), pt(0.30, -0.60, 0.15)
+        ]);
+        crearPieza(new THREE.TubeGeometry(curvaColmillo, 28, 0.045, 8, false), matCromoLiso,
+            new THREE.Vector3(0, -BISAGRA.y, -BISAGRA.z), new THREE.Euler(0, 0, 0),
+            new THREE.Vector3(lado * 3.0, -3.0, 2.0), mandibulaInferior);
     });
 
-    // Coraza pectoral blindada
-    const shapePecho = new THREE.Shape();
-    shapePecho.moveTo(-1.55, 0.25);
-    shapePecho.lineTo(-0.65, 0.45);
-    shapePecho.lineTo(0.65, 0.45);
-    shapePecho.lineTo(1.55, 0.25);
-    shapePecho.lineTo(1.15, -0.85);
-    shapePecho.lineTo(0, -1.05);
-    shapePecho.lineTo(-1.15, -0.85);
-    shapePecho.closePath();
-
-    const geoPecho = new THREE.ExtrudeGeometry(shapePecho, {
-        depth: 0.45,
-        bevelEnabled: true,
-        bevelThickness: 0.08,
-        bevelSize: 0.08,
-        bevelSegments: 2
-    });
-    geoPecho.center();
-    crearPlacaArmadura(
-        geoPecho,
-        matTitanioOscuro,
-        new THREE.Vector3(0, -1.68, 0.12),
-        new THREE.Euler(-0.16, 0, 0),
-        new THREE.Vector3(0, -4.5, 2.0)
-    );
-
-    // Hombreras blindadas angulares
+    // Cejas blindadas en "V": dan la mirada fija y amenazante
     [-1, 1].forEach(lado => {
-        const geoHombrera = new THREE.CylinderGeometry(0.45, 0.68, 0.95, 6);
-        crearPlacaArmadura(
-            geoHombrera,
-            matTitanioPlata,
-            new THREE.Vector3(lado * 1.62, -1.42, -0.05),
-            new THREE.Euler(0.1, 0, lado * -0.58),
-            new THREE.Vector3(lado * 5.0, -3.2, -1.0)
-        );
+        crearPieza(new THREE.BoxGeometry(0.68, 0.12, 0.18), matAcero,
+            new THREE.Vector3(lado * 0.36, 1.19, zPlaca(0.36, 1.19) + 0.03),
+            new THREE.Euler(0, lado * 0.32, lado * 0.42),
+            new THREE.Vector3(lado * 3.0, 2.0, 5.0));
     });
 
-    // Reactor Central de Plasma en el Pecho
+    // Nariz mínima y afilada
+    const geoNariz = new THREE.CylinderGeometry(0.02, 0.085, 0.62, 4);
+    geoNariz.rotateY(Math.PI / 4);
+    crearPieza(geoNariz, matGunmetal, new THREE.Vector3(0, 0.56, zPlaca(0, 0.56) + 0.03),
+        new THREE.Euler(-0.14, 0, 0), new THREE.Vector3(0, 0, 5.0));
+
+    // ---------------------------------------------------------------
+    // 3. OJOS: ranuras rojas estrechas con halo y núcleo blanco
+    // ---------------------------------------------------------------
+    const ORIGEN_OJOS = new THREE.Vector3(0, 0.98, zPlaca(0, 0.98));
+    opticosRevan = new THREE.Group();
+    opticosRevan.position.copy(ORIGEN_OJOS);
+    grupoRevan.add(opticosRevan);
+
+    [-1, 1].forEach(lado => {
+        const yOjo = t => 0.92 + 0.20 * t;
+        const gruesoOjo = t => 0.10 - 0.07 * t;
+        opticosRevan.add(crearDecal(lado, 0.08, 0.58, yOjo, t => gruesoOjo(t) * 3.4, matOjoHalo, ORIGEN_OJOS, 0.010));
+        opticosRevan.add(crearDecal(lado, 0.08, 0.58, yOjo, gruesoOjo, matOjo, ORIGEN_OJOS, 0.016));
+        opticosRevan.add(crearDecal(lado, 0.12, 0.48, yOjo, t => gruesoOjo(t) * 0.35, matOjoNucleo, ORIGEN_OJOS, 0.022));
+    });
+
+    // Ranuras de ventilación en las mejillas
+    [0.34, 0.26, 0.18].forEach((y, i) => {
+        [-1, 1].forEach(lado => {
+            grupoRevan.add(crearDecal(lado, 0.38, 0.58 - i * 0.03, () => y, () => 0.014, matRanura, V0, 0.012));
+        });
+    });
+
+    // ---------------------------------------------------------------
+    // 4. BOCA: rendija con rejilla de barras verticales (sonrisa fija)
+    // ---------------------------------------------------------------
+    const ORIGEN_BOCA = new THREE.Vector3(0, 0.07, zPlaca(0, 0.07));
+    nucleoBocaRevan = new THREE.Group();
+    nucleoBocaRevan.position.copy(ORIGEN_BOCA);
+    grupoRevan.add(nucleoBocaRevan);
+    [-1, 1].forEach(lado => {
+        nucleoBocaRevan.add(crearDecal(lado, 0.0, 0.48, () => 0.07, t => 0.026 * (1 - t * 0.5), matBoca, ORIGEN_BOCA, 0.016));
+        for (let k = 0; k < 7; k++) {
+            const x = 0.05 + k * 0.065;
+            nucleoBocaRevan.add(crearDecal(lado, x, x + 0.012, () => 0.07, () => 0.15, matBocaBarra, ORIGEN_BOCA, 0.014));
+        }
+    });
+
+    // ---------------------------------------------------------------
+    // 5. CABLES DE LA NUCA (marca del diseño): salen del cráneo y caen a los hombros
+    // ---------------------------------------------------------------
+    [-1, 1].forEach(lado => {
+        [0, 1, 2].forEach(k => {
+            const dx = k * 0.10, dz = k * 0.07;
+            const curva = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(lado * (0.50 + dx), 1.0, -1.02 - dz),
+                new THREE.Vector3(lado * (0.86 + dx), 0.35, -1.22 - dz),
+                new THREE.Vector3(lado * (1.12 + dx), -0.45, -1.05 - dz),
+                new THREE.Vector3(lado * (1.30 + dx), -1.20, -0.55 - dz)
+            ]);
+            crearPieza(new THREE.TubeGeometry(curva, 36, 0.034 + 0.008 * (2 - k), 8, false), matCable,
+                new THREE.Vector3(0, 0, 0), new THREE.Euler(0, 0, 0),
+                new THREE.Vector3(lado * 3.2, -1.5, -3.0));
+        });
+    });
+
+    // ---------------------------------------------------------------
+    // 6. CUELLO, COLLAR, HOMBROS Y CORAZA PECTORAL
+    // ---------------------------------------------------------------
+    for (let k = 0; k < 5; k++) {
+        const r = 0.40 + k * 0.035;
+        crearPieza(new THREE.CylinderGeometry(r, r + 0.02, 0.14, 24), k % 2 ? matCromoLiso : matGunmetal,
+            new THREE.Vector3(0, -0.46 - k * 0.17, -0.05), new THREE.Euler(0.05, 0, 0),
+            new THREE.Vector3(0, -3.0 - k * 0.2, 0));
+    }
+    [-1, 1].forEach(lado => {
+        crearPieza(new THREE.CylinderGeometry(0.06, 0.08, 0.86, 12), matCromoLiso,
+            new THREE.Vector3(lado * 0.46, -0.80, 0.22), new THREE.Euler(0.15, 0, lado * -0.16),
+            new THREE.Vector3(lado * 3.0, -3.0, 1.0));
+    });
+    const geoCollar = new THREE.TorusGeometry(0.80, 0.09, 14, 40);
+    geoCollar.rotateX(Math.PI / 2);
+    crearPieza(geoCollar, matCromoLiso, new THREE.Vector3(0, -1.25, -0.02), new THREE.Euler(0, 0, 0),
+        new THREE.Vector3(0, -3.5, 0));
+
+    const geoPecho = new THREE.CylinderGeometry(0.95, 1.45, 1.2, 40);
+    geoPecho.scale(1, 1, 0.7);
+    crearPieza(geoPecho, matGunmetal, new THREE.Vector3(0, -1.75, -0.05), new THREE.Euler(0, 0, 0),
+        new THREE.Vector3(0, -4.5, 2.0));
+
+    [-1, 1].forEach(lado => {
+        const geoHombro = new THREE.SphereGeometry(0.80, 10, 8);
+        geoHombro.scale(1.0, 0.82, 0.95);
+        crearPieza(geoHombro, matCromo, new THREE.Vector3(lado * 1.62, -1.42, -0.05),
+            new THREE.Euler(0, 0, lado * -0.35), new THREE.Vector3(lado * 5.0, -3.2, -1.0), grupoRevan, false, true);
+
+        // Cables gruesos que unen el collar con el hombro
+        [0, 1].forEach(k => {
+            const curva = new THREE.CatmullRomCurve3([
+                new THREE.Vector3(lado * 0.40, -1.30 - k * 0.12, 0.66 - k * 0.05),
+                new THREE.Vector3(lado * 0.80, -1.42 - k * 0.12, 0.50 - k * 0.05),
+                new THREE.Vector3(lado * 1.25, -1.35 - k * 0.12, 0.28 - k * 0.05),
+                new THREE.Vector3(lado * 1.62, -1.10 - k * 0.12, 0.05)
+            ]);
+            crearPieza(new THREE.TubeGeometry(curva, 30, 0.055, 8, false), matCable,
+                new THREE.Vector3(0, 0, 0), new THREE.Euler(0, 0, 0), new THREE.Vector3(lado * 3.0, -3.0, 2.0));
+        });
+    });
+
+    // Reactor (children[0] y [1] giran en el bucle)
     reactorPecho = new THREE.Group();
-    reactorPecho.position.set(0, -1.64, 0.46);
-    reactorPecho.rotation.x = -0.16;
-    grupoUltron.add(reactorPecho);
+    reactorPecho.position.set(0, -1.60, 0.86);
+    reactorPecho.rotation.x = -0.12;
+    grupoRevan.add(reactorPecho);
+    reactorPecho.add(new THREE.Mesh(new THREE.RingGeometry(0.24, 0.34, 6), crearEmisivo(0x00f0ff, 0.9, true)));
+    reactorPecho.add(new THREE.Mesh(new THREE.RingGeometry(0.10, 0.19, 6), crearEmisivo(0x00f0ff, 0.8, true)));
+    reactorPecho.add(new THREE.Mesh(new THREE.CircleGeometry(0.08, 16),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, blending: THREE.AdditiveBlending })));
+    const carcasa = new THREE.Mesh(new THREE.RingGeometry(0.37, 0.47, 6), matCromoLiso);
+    carcasa.position.z = -0.01;
+    reactorPecho.add(carcasa);
 
-    const anilloExt = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.34, 6), matPlasmaCian);
-    const anilloInt = new THREE.Mesh(new THREE.RingGeometry(0.10, 0.19, 6), matPlasmaRojo);
-    const centroReactor = new THREE.Mesh(new THREE.CircleGeometry(0.08, 16), new THREE.MeshBasicMaterial({
-        color: 0xffffff,
-        blending: THREE.AdditiveBlending
-    }));
-    reactorPecho.add(anilloExt);
-    reactorPecho.add(anilloInt);
-    reactorPecho.add(centroReactor);
-
-    // Halo HUD orbital inclinándose alrededor de la cabeza
+    // Halo orbital alrededor de la cabeza
     anilloHudCabeza = new THREE.Mesh(
         new THREE.RingGeometry(1.72, 1.76, 64),
         new THREE.MeshBasicMaterial({
-            color: 0x00f0ff,
-            side: THREE.DoubleSide,
-            transparent: true,
-            opacity: 0.32,
-            blending: THREE.AdditiveBlending
+            color: 0x00f0ff, side: THREE.DoubleSide, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending
         })
     );
     anilloHudCabeza.position.set(0, 0.65, 0);
     anilloHudCabeza.rotation.set(Math.PI / 2.3, 0.15, 0);
-    grupoUltron.add(anilloHudCabeza);
+    grupoRevan.add(anilloHudCabeza);
 }
 
 function crearAnillosOrbitales() {
@@ -568,7 +497,7 @@ function crearSistemaExplosion() {
     escena.add(particulasExplosion);
 }
 
-function activarVerdaderaForma() {
+function activarVerdaderaFormaLegacy() {
     sobrecargaActiva = true;
     colorObjetivo.set("#ff0055");
     velocidadGiro = 0.18;
@@ -584,7 +513,7 @@ function activarVerdaderaForma() {
         posAttr.array.set(particulasExplosion.geometry.userData.posInicial);
         posAttr.needsUpdate = true;
 
-        grupoUltron.visible = true;
+        grupoRevan.visible = true;
         springTransform.objetivo = 1.0;
         springTransform.velocidad = 0.085;
 
@@ -594,7 +523,7 @@ function activarVerdaderaForma() {
     }, 600);
 }
 
-function ocultarVerdaderaForma() {
+function ocultarVerdaderaFormaLegacy() {
     modoAvatarActivo = false;
     sobrecargaActiva = false;
     springTransform.objetivo = 0.0;
@@ -603,6 +532,188 @@ function ocultarVerdaderaForma() {
     velocidadGiro = 0.005;
     amplitudOnda = 0.03;
 }
+
+// =====================================================================
+//  SECUENCIA CINEMÁTICA "VERDADERA FORMA" — motor Motion (Framer Motion)
+//  Carga -> Detonación -> Ensamblaje por piezas -> Ojos -> Título
+// =====================================================================
+const M = window.Motion || null;
+const REDUCIR_MOVIMIENTO = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Valores que Motion anima y el bucle de Three.js lee en cada frame
+const fx = { carga: 0, sacudida: 0, camZ: 8.2, fov: 42, ojos: 1, boca: 1, springExterno: false };
+let animsFx = [];
+let timersFx = [];
+
+function detenerSecuencia() {
+    animsFx.forEach(a => { try { a.stop(); } catch (e) {} });
+    timersFx.forEach(clearTimeout);
+    animsFx = [];
+    timersFx = [];
+}
+
+// Anima un número de `desde` a `hasta` y lo entrega por callback
+function animar(desde, hasta, opts, alCambiar) {
+    const a = M.animate(desde, hasta, { ...opts, onUpdate: alCambiar });
+    animsFx.push(a);
+    return a;
+}
+
+function despues(ms, fn) { timersFx.push(setTimeout(fn, ms)); }
+
+// Parpadeo de ignición: titila y se estabiliza en 1
+const igniciones = p => (p < 0.65 ? ((Math.floor(p * 22) % 2) ? 0.9 : 0.04) : 1);
+const salidaSuave = [0.22, 1, 0.36, 1];
+
+function capaFx(id) { return document.getElementById(id); }
+
+function animarDom(el, keyframes, opts) {
+    if (!el) return;
+    animsFx.push(M.animate(el, keyframes, opts));
+}
+
+function mostrarTitulo(texto, subtitulo, color) {
+    const cont = capaFx("fx-title");
+    if (!cont) return;
+    cont.style.setProperty("--fx-color", color);
+    cont.innerHTML = "";
+
+    const linea = document.createElement("div");
+    linea.className = "fx-title-main";
+    const letras = [...texto].map(ch => {
+        const s = document.createElement("span");
+        s.textContent = ch === " " ? "\u00A0" : ch;
+        linea.appendChild(s);
+        return s;
+    });
+    const sub = document.createElement("div");
+    sub.className = "fx-title-sub";
+    sub.textContent = subtitulo;
+    cont.append(linea, sub);
+    cont.style.opacity = "1";
+
+    animarDom(letras, { opacity: [0, 1], y: [24, 0], filter: ["blur(10px)", "blur(0px)"] },
+        { duration: 0.55, delay: M.stagger(0.045), ease: salidaSuave });
+    animarDom(sub, { opacity: [0, 0.85], letterSpacing: ["0.9em", "0.32em"] },
+        { duration: 1.1, delay: 0.5, ease: salidaSuave });
+    animarDom(cont, { opacity: [1, 0] }, { duration: 0.9, delay: 3.6, ease: "easeIn" });
+}
+
+function destelloPantalla(opacidad, duracion) {
+    animarDom(capaFx("fx-flash"), { opacity: [opacidad, 0] }, { duration: duracion, ease: "easeOut" });
+}
+
+function ondaExpansiva(color) {
+    const el = capaFx("fx-shockwave");
+    if (!el) return;
+    el.style.borderColor = color;
+    animarDom(el, { scale: [0.05, 5], opacity: [0.95, 0] }, { duration: 1.25, ease: salidaSuave });
+}
+
+function viñeta(color, hasta, duracion) {
+    const el = capaFx("fx-vignette");
+    if (!el) return;
+    el.style.setProperty("--fx-color", color);
+    animarDom(el, { opacity: [parseFloat(el.style.opacity || 0), hasta] }, { duration: duracion, ease: "easeInOut" });
+}
+
+function detonarVerdaderaForma() {
+    sobrecargaActiva = false;
+    modoAvatarActivo = true;
+
+    // Partículas de explosión
+    progresoExplosion = 0.01;
+    particulasExplosion.material.opacity = 1.0;
+    const posAttr = particulasExplosion.geometry.attributes.position;
+    posAttr.array.set(particulasExplosion.geometry.userData.posInicial);
+    posAttr.needsUpdate = true;
+
+    grupoRevan.visible = true;
+    springTransform.objetivo = 1.0;
+    colorObjetivo.set("#00e5ff");
+    velocidadGiro = 0.002;
+    amplitudOnda = 0.02;
+
+    // Flash + onda expansiva + sacudida + golpe de cámara
+    destelloPantalla(1, 1.0);
+    ondaExpansiva("#00e5ff");
+    viñeta("#00e5ff", 0.35, 1.4);
+    animar(0.34, 0, { duration: 1.4, ease: "easeOut" }, v => { fx.sacudida = v; });
+    animar(fx.carga, 0, { duration: 0.25, ease: "easeOut" }, v => { fx.carga = v; });
+
+    // La cámara se lanza hacia atrás y vuelve empujando lento (dolly-in)
+    animar(fx.camZ, 9.4, { duration: 0.14, ease: "easeOut" }, v => { fx.camZ = v; });
+    animar(9.4, 7.7, { duration: 3.6, delay: 0.14, ease: salidaSuave }, v => { fx.camZ = v; });
+    animar(42, 80, { duration: 0.12, ease: "easeOut" }, v => { fx.fov = v; });
+    animar(80, 42, { type: "spring", stiffness: 70, damping: 9, delay: 0.12 }, v => { fx.fov = v; });
+
+    // Ensamblaje con rebote elástico (cada pieza entra escalonada en el bucle)
+    animar(springTransform.valor, 1, { type: "spring", stiffness: 34, damping: 8.5, mass: 1.25, delay: 0.1 },
+        v => { springTransform.valor = v; });
+
+    // Ignición de ojos y boca
+    fx.ojos = 0;
+    fx.boca = 0;
+    animar(0, 1, { duration: 1.0, delay: 1.25, ease: igniciones }, v => { fx.ojos = v; });
+    animar(0, 1, { duration: 0.7, delay: 2.0, ease: "easeOut" }, v => { fx.boca = v; });
+
+    mostrarTitulo("REVAN", "TRUE FORM  //  NEURAL CORE", "#00e5ff");
+}
+
+function activarVerdaderaForma() {
+    if (!M || REDUCIR_MOVIMIENTO) return activarVerdaderaFormaLegacy();
+    if (modoAvatarActivo || sobrecargaActiva) return;
+
+    detenerSecuencia();
+    fx.springExterno = true;
+    sobrecargaActiva = true;
+    colorObjetivo.set("#ff0055");
+    velocidadGiro = 0.18;
+    amplitudOnda = 0.45;
+
+    // FASE 1 — Carga: la esfera se contrae, vibra y la cámara se acerca temblando
+    viñeta("#ff0055", 0.55, 1.2);
+    animar(0, 1, { duration: 1.3, ease: "easeIn" }, v => {
+        fx.carga = v;
+        fx.sacudida = v * v * 0.07;
+        fx.camZ = 8.2 - v * 0.9;
+    });
+    animar(42, 36, { duration: 1.3, ease: "easeIn" }, v => { fx.fov = v; });
+    mostrarTitulo("SOBRECARGA", "LIBERANDO LIMITADORES DE NÚCLEO", "#ff0055");
+
+    // FASE 2 — Detonación
+    despues(1300, detonarVerdaderaForma);
+}
+
+function ocultarVerdaderaForma() {
+    if (!M || REDUCIR_MOVIMIENTO) return ocultarVerdaderaFormaLegacy();
+
+    detenerSecuencia();
+    fx.springExterno = true;
+    modoAvatarActivo = false;
+    sobrecargaActiva = false;
+    springTransform.objetivo = 0.0;
+    colorObjetivo.set("#0077ff");
+    velocidadGiro = 0.005;
+    amplitudOnda = 0.03;
+
+    destelloPantalla(0.55, 0.7);
+    ondaExpansiva("#0077ff");
+    viñeta("#0077ff", 0, 1.2);
+    animar(fx.ojos, 0, { duration: 0.35, ease: "easeIn" }, v => { fx.ojos = v; });
+    animar(fx.boca, 0, { duration: 0.25, ease: "easeIn" }, v => { fx.boca = v; });
+    animar(springTransform.valor, 0, { type: "spring", stiffness: 60, damping: 15, delay: 0.1 },
+        v => { springTransform.valor = v; });
+    animar(fx.camZ, 8.2, { duration: 1.6, ease: "easeInOut" }, v => { fx.camZ = v; });
+    animar(fx.fov, 42, { duration: 1.2, ease: "easeInOut" }, v => { fx.fov = v; });
+    animar(fx.sacudida, 0, { duration: 0.6 }, v => { fx.sacudida = v; });
+    animar(fx.carga, 0, { duration: 0.6 }, v => { fx.carga = v; });
+    // Al terminar, restablece ojos y boca para el próximo despliegue
+    despues(1800, () => { fx.ojos = 1; fx.boca = 1; });
+
+    mostrarTitulo("NÚCLEO ESTÁNDAR", "PROYECCIÓN REPLEGADA", "#0077ff");
+}
+
 
 function generarPolvoCosmico() {
     const geoFondo = new THREE.BufferGeometry();
@@ -676,7 +787,7 @@ function conectarServidorCore() {
             }
 
             if (hudTexto) {
-                const sufijo = modoAvatarActivo ? " [ULTRON PRIME // TRUE FORM]" : "";
+                const sufijo = modoAvatarActivo ? " [REVAN // TRUE FORM]" : "";
                 hudTexto.innerText = `REVAN V1.0 | ${estadoActual}${sufijo}`;
                 hudTexto.style.color = colorObjetivo.getStyle();
             }
@@ -699,6 +810,7 @@ function conectarServidorCore() {
 }
 
 function actualizarSpringTransform() {
+    if (fx.springExterno) return Math.max(0, Math.min(1.08, springTransform.valor));
     const stiffness = 0.09;
     const damping = 0.74;
     const fuerza = (springTransform.objetivo - springTransform.valor) * stiffness;
@@ -711,11 +823,21 @@ function bucleAnimacion() {
     requestAnimationFrame(bucleAnimacion);
     deltaTiempo += (estadoActual === "PENSANDO" || estadoActual === "PROCESANDO" || sobrecargaActiva) ? 0.25 : 0.05;
 
-    const t = actualizarSpringTransform(); // 0 = Esfera, 1 = Busto Ultron Ensamblado
+    const t = actualizarSpringTransform(); // 0 = Esfera, 1 = Busto Revan Ensamblado
+
+    // Cámara cinemática: dolly, golpe de FOV y sacudida (valores animados por Motion)
+    camara.position.z = fx.camZ;
+    camara.position.x = (Math.random() - 0.5) * fx.sacudida;
+    camara.position.y = 0.1 + (Math.random() - 0.5) * fx.sacudida;
+    if (Math.abs(camara.fov - fx.fov) > 0.01) {
+        camara.fov = fx.fov;
+        camara.updateProjectionMatrix();
+    }
     const invT = Math.max(0, 1 - t);
 
     // 1. Transición de la esfera al núcleo interno
-    const escalaEsfera = Math.max(0.001, 1.0 - t * 0.999);
+    const vibracionCarga = 1 - fx.carga * 0.22 + Math.sin(deltaTiempo * 35) * 0.025 * fx.carga;
+    const escalaEsfera = Math.max(0.001, (1.0 - t * 0.999) * vibracionCarga);
     redNeuronal.visible = t < 0.98;
     nodosSinapticos.visible = t < 0.98;
     brilloNucleo.visible = t < 0.85;
@@ -724,21 +846,29 @@ function bucleAnimacion() {
     nodosSinapticos.material.color.lerp(colorObjetivo, 0.08);
     brilloNucleo.material.color.lerp(colorObjetivo, 0.08);
 
-    // 2. Ensamblaje Cinemático Pieza por Pieza del Busto Ultron
-    if (grupoUltron) {
+    // 2. Ensamblaje Cinemático Pieza por Pieza del Busto Revan
+    if (grupoRevan) {
         if (t <= 0.005 && springTransform.objetivo === 0) {
-            grupoUltron.visible = false;
+            grupoRevan.visible = false;
         } else {
-            grupoUltron.visible = true;
+            grupoRevan.visible = true;
             const s = Math.max(0.001, Math.min(1.0, t * 1.15));
-            grupoUltron.scale.set(s, s, s);
-            grupoUltron.position.y = 0.22 * t;
+            grupoRevan.scale.set(s, s, s);
+            grupoRevan.position.y = 0.22 * t;
 
             // Cada placa de titanio vuela y encaja en su posición exacta
-            piezasEnsamblaje.forEach(p => {
-                p.obj.position.lerpVectors(p.posFinal, p.posFinal.clone().add(p.offsetVuelo), invT);
-                p.obj.rotation.x = p.rotFinal.x + invT * 0.8;
-                p.obj.rotation.y = p.rotFinal.y + invT * 1.1;
+            const nPiezas = piezasEnsamblaje.length || 1;
+            const solape = 0.55; // cuánto se traslapan las piezas al entrar
+            piezasEnsamblaje.forEach((p, i) => {
+                let inv = invT;
+                if (fx.springExterno) {
+                    const ini = (i / nPiezas) * solape;
+                    const pr = Math.min(1, Math.max(0, (t - ini) / (1 - solape)));
+                    inv = Math.pow(1 - pr, 3); // easeOutCubic invertido
+                }
+                p.obj.position.lerpVectors(p.posFinal, p.posFinal.clone().add(p.offsetVuelo), inv);
+                p.obj.rotation.x = p.rotFinal.x + inv * 0.8;
+                p.obj.rotation.y = p.rotFinal.y + inv * 1.1;
             });
         }
 
@@ -752,15 +882,15 @@ function bucleAnimacion() {
         }
 
         // Brillo bucal reactivo a la voz
-        if (nucleoBocaUltron) {
+        if (nucleoBocaRevan) {
             const pulsoBoca = hablando ? (0.85 + ondaVoz * 0.55) : 0.65;
-            nucleoBocaUltron.scale.set(1, pulsoBoca, 1);
+            nucleoBocaRevan.scale.set(1, pulsoBoca * Math.max(0.001, fx.boca), 1);
         }
 
         // Ópticos palpitan con energía cuando habla o piensa
-        if (opticosUltron) {
+        if (opticosRevan) {
             const pulsoOjo = hablando ? (1.0 + ondaVoz * 0.18) : 1.0;
-            opticosUltron.scale.set(pulsoOjo, pulsoOjo, 1);
+            opticosRevan.scale.set(pulsoOjo * Math.max(0.001, fx.ojos), pulsoOjo * Math.max(0.001, fx.ojos), 1);
         }
 
         // Reactor pectoral giratorio
@@ -776,6 +906,9 @@ function bucleAnimacion() {
             anilloHudCabeza.rotation.z += 0.015;
         }
     }
+
+    // Visor, boca y reactor adoptan el color del estado (cian, ámbar, magenta...)
+    materialesReactivos.forEach(m => m.color.lerp(colorObjetivo, 0.08));
 
     // 3. Anillos Orbitales Externos
     anillosOrbitales.forEach((anillo, idx) => {
@@ -811,15 +944,15 @@ function bucleAnimacion() {
     if (manoActiva) {
         redNeuronal.rotation.x += (rotXObjetivo - redNeuronal.rotation.x) * SUAVIZADO_MANO;
         redNeuronal.rotation.y += (rotYObjetivo - redNeuronal.rotation.y) * SUAVIZADO_MANO;
-        if (grupoUltron.visible) {
-            grupoUltron.rotation.x = redNeuronal.rotation.x;
-            grupoUltron.rotation.y = redNeuronal.rotation.y;
+        if (grupoRevan.visible) {
+            grupoRevan.rotation.x = redNeuronal.rotation.x;
+            grupoRevan.rotation.y = redNeuronal.rotation.y;
         }
-    } else if (modoAvatarActivo && grupoUltron) {
+    } else if (modoAvatarActivo && grupoRevan) {
         const paneoY = Math.sin(deltaTiempo * 0.22) * 0.36;
         const inclinacionX = Math.sin(deltaTiempo * 0.15) * 0.06;
-        grupoUltron.rotation.y += (paneoY - grupoUltron.rotation.y) * 0.06;
-        grupoUltron.rotation.x += (inclinacionX - grupoUltron.rotation.x) * 0.06;
+        grupoRevan.rotation.y += (paneoY - grupoRevan.rotation.y) * 0.06;
+        grupoRevan.rotation.x += (inclinacionX - grupoRevan.rotation.x) * 0.06;
     } else {
         redNeuronal.rotation.y += velocidadGiro;
         redNeuronal.rotation.x += velocidadGiro * 0.3;

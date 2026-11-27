@@ -6,6 +6,22 @@
     <title>REVAN - Neural Core</title>
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/styles/estilos.css">
+    <style>
+        /* Capas de efectos de la secuencia "verdadera forma" (animadas con Motion) */
+        .fx-layer { position: fixed; pointer-events: none; }
+        #fx-flash { inset: 0; background: #fff; opacity: 0; z-index: 30; mix-blend-mode: screen; }
+        #fx-vignette { inset: 0; opacity: 0; z-index: 20; --fx-color: #00e5ff;
+            background: radial-gradient(ellipse at center, transparent 45%, var(--fx-color) 220%); }
+        #fx-shockwave { left: 50%; top: 50%; width: 36vmin; height: 36vmin; margin: -18vmin 0 0 -18vmin;
+            border: 3px solid #00e5ff; border-radius: 50%; opacity: 0; z-index: 25;
+            box-shadow: 0 0 40px currentColor, inset 0 0 40px currentColor; }
+        #fx-title { left: 0; right: 0; top: 11vh; text-align: center; opacity: 0; z-index: 40; --fx-color: #00e5ff; }
+        .fx-title-main { font-family: 'Orbitron', sans-serif; font-weight: 800; font-size: clamp(1.6rem, 5.2vw, 4.2rem);
+            letter-spacing: 0.18em; color: var(--fx-color); text-shadow: 0 0 22px var(--fx-color), 0 0 60px var(--fx-color); }
+        .fx-title-main span { display: inline-block; }
+        .fx-title-sub { margin-top: 0.8rem; font-family: 'Share Tech Mono', monospace; font-size: clamp(0.7rem, 1.4vw, 1.05rem);
+            letter-spacing: 0.32em; color: #cfe9ff; }
+    </style>
 </head>
 <body>
     <div id="canvas-container"></div>
@@ -24,8 +40,16 @@
     <div class="hud-corner bottom-left"></div>
     <div class="hud-corner bottom-right"></div>
 
+    <!-- Capas de efectos cinemáticos -->
+    <div id="fx-vignette" class="fx-layer"></div>
+    <div id="fx-shockwave" class="fx-layer"></div>
+    <div id="fx-flash" class="fx-layer"></div>
+    <div id="fx-title" class="fx-layer"></div>
+
     <!-- Scripts -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Motion: motor de Framer Motion para JS puro (sin React) -->
+    <script src="https://cdn.jsdelivr.net/npm/motion@11.18.2/dist/motion.js"></script>
     <script src="/static/esfera.js"></script>
 </body>
 </html>
