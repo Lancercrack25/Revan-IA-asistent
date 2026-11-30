@@ -88,6 +88,7 @@ document.addEventListener("DOMContentLoaded", () => {
     conectarWebSocket();
     startMetricsSimulation();
     setupGlobalAudioListeners();
+    entradaEscalonada();
 
     // Reproduce sections.mp3 SOLO al entrar a un módulo secundario
     const currentPath = window.location.pathname;
@@ -101,6 +102,9 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 let currentHoveredElement = null;
+let estadoRevanDash = "";
+let colorEstadoDash = "";
+
 
 function setupGlobalAudioListeners() {
     
@@ -289,6 +293,10 @@ function conectarWebSocket() {
             if (data.tipo === "chat" || data.tipo === "log") {
                 const tag = data.rol ? data.rol.toUpperCase() : "SYS";
                 addLog(`[${tag}]: ${data.texto}`, data.rol || "system");
+            } else if (data.tipo === "estado") {
+                estadoRevanDash = data.estado || "";
+                colorEstadoDash = data.color || "";
+                updateLiveBeacon(true);
             } else if (data.tipo === "rendimiento_update" && data.datos) {
                 window.dispatchEvent(new CustomEvent("revan:rendimiento", { detail: data.datos }));
             }
@@ -309,6 +317,9 @@ function conectarWebSocket() {
     };
 }
 
+let historialCmd = [];
+let posHistorial = 0;
+
 function setupInputEvents() {
     const input = document.getElementById("cmd-input");
     const btn = document.getElementById("btn-send");
@@ -316,6 +327,22 @@ function setupInputEvents() {
     if (input) {
         input.addEventListener("keydown", (e) => {
             if (e.key === "Enter") enviarComando();
+            else if (e.key === "ArrowUp" && historialCmd.length) {
+                e.preventDefault();
+                posHistorial = Math.max(0, posHistorial - 1);
+                input.value = historialCmd[posHistorial] || "";
+            } else if (e.key === "ArrowDown" && historialCmd.length) {
+                e.preventDefault();
+                posHistorial = Math.min(historialCmd.length, posHistorial + 1);
+                input.value = historialCmd[posHistorial] || "";
+            }
+        });
+        // Atajo: "/" enfoca la barra de comandos desde cualquier parte
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "/" && document.activeElement !== input && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) {
+                e.preventDefault();
+                input.focus();
+            }
         });
     }
 
@@ -337,6 +364,9 @@ function enviarComando() {
                 content: texto
             }));
             addLog(`ORDEN: ${texto}`, "user");
+            historialCmd.push(texto);
+            if (historialCmd.length > 50) historialCmd.shift();
+            posHistorial = historialCmd.length;
         } else {
             addLog(`[OFFLINE]: No se pudo transmitir "${texto}"`, "system");
         }
@@ -372,19 +402,34 @@ function startMetricsSimulation() {
 
 function updateLiveBeacon(online) {
     const beacon = document.querySelector(".beacon");
-    const statusText = document.querySelector(".live-status span");
+    const statusText = document.querySelector(".live-status .status-txt");
 
     if (beacon && statusText) {
         if (online) {
             beacon.style.background = "var(--green)";
             beacon.style.boxShadow = "0 0 10px var(--green)";
-            statusText.textContent = "ONLINE";
-            statusText.style.color = "var(--green)";
+            statusText.textContent = estadoRevanDash ? `ONLINE · ${estadoRevanDash}` : "ONLINE";
+            statusText.style.color = colorEstadoDash || "var(--green)";
         } else {
             beacon.style.background = "var(--red)";
             beacon.style.boxShadow = "0 0 10px var(--red)";
             statusText.textContent = "OFFLINE";
             statusText.style.color = "var(--red)";
         }
+        const sync = document.querySelector(".sync-fill");
+        if (sync) sync.style.width = online ? "100%" : "0%";
     }
+}
+
+// Entrada escalonada de paneles y tarjetas (solo opacity/filter: no interfiere con VanillaTilt)
+function entradaEscalonada() {
+    const M = window.Motion;
+    if (!M || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+    const mover = (selector, retraso) => {
+        const els = document.querySelectorAll(selector);
+        if (els.length) M.animate(els, { opacity: [0, 1], filter: ["blur(8px)", "blur(0px)"] },
+            { duration: 0.55, delay: M.stagger(retraso), ease: [0.22, 1, 0.36, 1] });
+    };
+    mover(".agent-item", 0.07);
+    mover(".module-card", 0.045);
 }

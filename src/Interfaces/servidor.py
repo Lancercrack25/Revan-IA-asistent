@@ -181,9 +181,14 @@ async def websocket_endpoint(websocket: WebSocket):
 
             except json.JSONDecodeError:
                 pass
+            except Exception as e:
+                # Un error en un manejador ya no cierra el canal en silencio
+                print(f"[WebSocket]: Error procesando el mensaje: {e}")
 
-    except (WebSocketDisconnect, Exception):
+    except WebSocketDisconnect:
         pass
+    except Exception as e:
+        print(f"[WebSocket]: Conexión cerrada por error: {e}")
     finally:
         conexiones_activas.discard(websocket)
         print("[WebSocket]: Cliente desconectado.")
@@ -268,3 +273,21 @@ def transmitir_rendimiento_desde_hilo_externo(datos: dict):
 def iniciar_servidor_ui():
     config = uvicorn.Config(app=app, host="127.0.0.1", port=8000, log_level="warning")
     return uvicorn.Server(config)
+
+async def cambiar_verdadera_forma_esfera(activar: bool, imagen_url: str = "/static/revan_true_form.png"):
+    if not conexiones_activas:
+        return
+    paquete = json.dumps({
+        "tipo": "revelar_forma" if activar else "ocultar_forma",
+        "imagen_url": imagen_url
+    })
+    for ws in list(conexiones_activas):
+        try:
+            await ws.send_text(paquete)
+        except Exception:
+            conexiones_activas.discard(ws)
+
+def transmitir_verdadera_forma_desde_hilo_externo(activar: bool = True, imagen_url: str = "/static/revan_true_form.png"):
+    global loop_real_servidor
+    if loop_real_servidor and loop_real_servidor.is_running():
+        asyncio.run_coroutine_threadsafe(cambiar_verdadera_forma_esfera(activar, imagen_url), loop_real_servidor)

@@ -79,7 +79,6 @@ def registrar_accion_sistema(orden: str, respuesta: str, accion_tipo: str) -> bo
         return False
     finally:
         liberar_conexion(conn)
-
 # --- GESTIÓN DE ESTADO DE CARPETAS (CONTEXTO ACTIVO) ---
 def guardar_ruta_actual(ruta_absoluta: str) -> bool:
     """Registra en PostgreSQL la última carpeta sobre la cual operó el usuario."""
@@ -279,37 +278,40 @@ def _analizar_frame_con_llava(frame) -> str:
 
         # INTENTO 1: NVIDIA NIM API (Llama 3.2 11B Vision)
         if nvidia_key and OpenAI:
-            print(" [REVAN Vision]: Procesando análisis con NVIDIA NIM API (Llama 3.2 Vision)...")
-            client = OpenAI(
-                base_url="https://integrate.api.nvidia.com/v1",
-                api_key=nvidia_key
-            )
+            try:
+                print(" [REVAN Vision]: Procesando análisis con NVIDIA NIM API (Llama 3.2 Vision)...")
+                client = OpenAI(
+                    base_url="https://integrate.api.nvidia.com/v1",
+                    api_key=nvidia_key
+                )
 
-            response = client.chat.completions.create(
-                model="meta/llama-3.2-11b-vision-instruct",
-                messages=[
-                    {
-                        "role": "user",
-                        "content": [
-                            {"type": "text", "text": prompt_texto},
-                            {
-                                "type": "image_url",
-                                "image_url": {
-                                    "url": f"data:image/jpeg;base64,{base64_image}"
+                response = client.chat.completions.create(
+                    model=os.getenv("REVAN_VISION_MODEL", "meta/llama-3.2-11b-vision-instruct"),
+                    messages=[
+                        {
+                            "role": "user",
+                            "content": [
+                                {"type": "text", "text": prompt_texto},
+                                {
+                                    "type": "image_url",
+                                    "image_url": {
+                                        "url": f"data:image/jpeg;base64,{base64_image}"
+                                    }
                                 }
-                            }
-                        ]
-                    }
-                ],
-                max_tokens=150,
-                temperature=0.2
-            )
-            analisis = response.choices[0].message.content.strip()
-            print(f" [Análisis NVIDIA]: {analisis}")
-            return f"Según mi sensor óptico: {analisis}"
+                            ]
+                        }
+                    ],
+                    max_tokens=150,
+                    temperature=0.2
+                )
+                analisis = response.choices[0].message.content.strip()
+                print(f" [Análisis NVIDIA]: {analisis}")
+                return f"Según mi sensor óptico: {analisis}"
+            except Exception as e_nv:
+                print(f" [REVAN Vision]: NVIDIA falló ({e_nv}). Probando con Gemini...")
 
         # INTENTO 2: GEMINI API (Fallback si falla NVIDIA)
-        elif gemini_key and genai:
+        if gemini_key and genai:
             print(" [REVAN Vision]: Procesando análisis con Gemini API...")
             client = genai.Client(api_key=gemini_key)
             imagen_data = {
@@ -325,7 +327,7 @@ def _analizar_frame_con_llava(frame) -> str:
             return f"Según mi sensor óptico: {analisis}"
 
         else:
-            return "No se detectaron claves válidas para NVIDIA_NIM_API_KEY o GEMINI_API_KEY en la configuración."
+            return "No pude analizar la imagen: el servicio de NVIDIA falló o faltan claves válidas (NVIDIA_NIM_API_KEY / GEMINI_API_KEY)."
 
     except Exception as e:
         print(f" Error en el módulo de visión API: {e}")
@@ -333,5 +335,4 @@ def _analizar_frame_con_llava(frame) -> str:
 
 def analizar_entorno_vision() -> str:
     from src.Camara.open_camera import revan_cam
-
     return revan_cam.capturar_y_analizar(duracion_segundos=3.0)

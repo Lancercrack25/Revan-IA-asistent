@@ -2,8 +2,8 @@
 Coder_agent: El módulo de programación de REVAN (Soporte Multilenguaje).
 
 Genera código en Python, C++, C#, Java, Rust, Go, JS, etc.
-  - Python: Se ejecuta en sandbox y se guarda como .py.
-  - Lenguajes compilados/web (C++, C#, Rust, JS, etc.): Se guardan con su extensión
+- Python: Se ejecuta en sandbox y se guarda como .py.
+- Lenguajes compilados/web (C++, C#, Rust, JS, etc.): Se guardan con su extensión
     correspondiente en 'Escritorio/Codigos_REVAN/'.
 """
 import re
@@ -16,6 +16,7 @@ from src.Security.sandbox import ejecutar_codigo_python
 from src.Security.confirmation import GestorConfirmacion
 from src.Security.rate_limiter import permitir_accion
 from src.Security.auditoria import registrar_evento, NIVEL_INFO, NIVEL_ADVERTENCIA
+
 
 def _cargar_env_desde_config_json():
     """Carga variables desde la carpeta 'config' asignando las API Keys."""
@@ -51,14 +52,21 @@ _SYSTEM_PROMPT_CODER = (
     "REGLAS ESTRICTAS:\n"
     "1. Responde ÚNICAMENTE con el código ejecutable solicitado (Python, C++, C#, Java, Rust, Go, JS, etc.).\n"
     "2. NO agregues explicaciones, ni textos introductorios, ni bloques markdown (sin ```).\n"
-    "3. Incluye comentarios claros dentro del código explicando la lógica básica."
-    "no hables la ruta de la carpeta ni de la ubicación del archivo, solo entrega el contenido generado."
+    "3. Incluye comentarios claros dentro del código explicando la lógica básica. "
+    "No menciones la ruta de la carpeta ni la ubicación del archivo, solo entrega el contenido generado."
 )
 
+
 def _obtener_api_key() -> str:
-    """Obtiene únicamente la API Key configurada para el Coder Agent."""
+    """Obtiene la API Key configurada para el Coder Agent con respaldo general."""
     _cargar_env_desde_config_json()
-    return os.getenv("CODER_API_KEY", "").strip()
+    return (
+        os.getenv("CODER_API_KEY")
+        or os.getenv("NVIDIA_NIM_API_KEY")
+        or os.getenv("NVIDIA_API_KEY")
+        or ""
+    ).strip()
+
 
 def _limpiar_codigo_generado(texto: str) -> str:
     """Quita envoltorios de markdown si el modelo los incluyó por error."""
@@ -67,15 +75,15 @@ def _limpiar_codigo_generado(texto: str) -> str:
     texto = re.sub(r'\n?```$', '', texto)
     return texto.strip()
 
+
 def generar_codigo(descripcion_tarea: str, api_key: str = None,
-                   modelo: str = "meta/llama-3.1-8b-instruct") -> str:
+                   modelo: str = "meta/llama-3.3-70b-instruct") -> str:
     """Genera código mediante llamada REST limpia usando Llama 3.3 70B Instruct."""
     api_key = api_key or _obtener_api_key()
     if not api_key:
-        raise ValueError("Falta la 'CODER_API_KEY' en el archivo de configuración JSON.")
+        raise ValueError("Falta la 'CODER_API_KEY' o 'NVIDIA_NIM_API_KEY' en la configuración.")
 
-    # ✅ URL CORREGIDA Y LIMPIA
-    url = "https://integrate.api.nvidia.com/v1/chat/completions"
+    url = "[https://integrate.api.nvidia.com/v1/chat/completions](https://integrate.api.nvidia.com/v1/chat/completions)"
     
     headers = {
         "Authorization": f"Bearer {api_key}",
@@ -93,46 +101,39 @@ def generar_codigo(descripcion_tarea: str, api_key: str = None,
         "max_tokens": 2000
     }
 
-    response = requests.post(url, headers=headers, json=payload, timeout=40)
+    response = requests.post(url, headers=headers, json=payload, timeout=20)
 
     if response.status_code == 200:
         datos = response.json()
         codigo = datos["choices"][0]["message"]["content"]
         return _limpiar_codigo_generado(codigo)
     else:
-        raise Exception(f"Error HTTP {response.status_code}: {response.text}")
+        raise Exception(f"Error HTTP {response.status_code}: {response.text[:200]}")
+
 
 def detectar_formato(codigo: str):
     """Determina la sintaxis y extensión adecuada para el lenguaje generado."""
     c_str = codigo.lower()
     
-    # Arduino / ESP32
     if "void setup()" in c_str and "void loop()" in c_str:
         return "Arduino C++", ".ino"
-    # C# (.NET)
     elif "using system;" in c_str or "namespace " in c_str or "console.writeline" in c_str:
         return "C#", ".cs"
-    # C++ Estándar
     elif "#include <iostream>" in c_str or "std::cout" in c_str or "int main(" in c_str:
         return "C++", ".cpp"
-    # Java
     elif "public class " in c_str or "system.out.println" in c_str:
         return "Java", ".java"
-    # Rust
     elif "fn main()" in c_str or "println!" in c_str:
         return "Rust", ".rs"
-    # Go
     elif "package main" in c_str or "fmt.println" in c_str:
         return "Go", ".go"
-    # JavaScript / Node.js
     elif "console.log(" in c_str or "const " in c_str or "function " in c_str:
         return "JavaScript", ".js"
-    # HTML / Web
     elif "<!doctype html>" in c_str or "<html" in c_str:
         return "HTML", ".html"
     
-    # Por defecto, se asume Python
     return "Python", ".py"
+
 
 def detectar_riesgo(codigo: str):
     """Analiza el código Python buscando operaciones sensibles."""
@@ -143,9 +144,11 @@ def detectar_riesgo(codigo: str):
 
     return (len(categorias_detectadas) > 0), categorias_detectadas
 
+
 def _slug_desde_tarea(descripcion_tarea: str) -> str:
     slug = re.sub(r'[^a-zA-Z0-9]+', '_', descripcion_tarea.strip().lower())
     return slug.strip('_')[:40] or "tarea"
+
 
 def guardar_codigo_generado(codigo: str, descripcion_tarea: str, extension: str) -> str:
     """Guarda copia permanente en Escritorio/Codigos_REVAN."""
@@ -162,6 +165,7 @@ def guardar_codigo_generado(codigo: str, descripcion_tarea: str, extension: str)
 
     return ruta_completa
 
+
 def _ejecutar_y_formatear(codigo: str, ruta_guardado: str) -> str:
     resultado_sandbox = ejecutar_codigo_python(codigo)
     registrar_evento(
@@ -175,6 +179,7 @@ def _ejecutar_y_formatear(codigo: str, ruta_guardado: str) -> str:
         salida = resultado_sandbox.salida.strip() or "(sin salida impresa)"
         return f"Código ejecutado con éxito, Señor. Resultado:\n{salida}{ubicacion}"
     return f"El código se ejecutó pero terminó con error, Señor:\n{resultado_sandbox.error}{ubicacion}"
+
 
 def ejecutar_tarea_codigo(descripcion_tarea: str, api_key: str = None) -> str:
     """Punto de entrada principal para la generación y ejecución de código."""
@@ -211,7 +216,6 @@ def ejecutar_tarea_codigo(descripcion_tarea: str, api_key: str = None) -> str:
             nivel=NIVEL_ADVERTENCIA,
         )
 
-    # Si es cualquier lenguaje distinto a Python, se guarda y se le notifica al usuario
     if lenguaje != "Python":
         registrar_evento(
             modulo="coder_agent",
@@ -245,6 +249,7 @@ def ejecutar_tarea_codigo(descripcion_tarea: str, api_key: str = None) -> str:
         )
     
     return _ejecutar_y_formatear(codigo, ruta_guardado)
+
 
 def procesar_confirmacion_codigo(texto_respuesta: str):
     return _gestor_confirmacion_codigo.procesar_respuesta(texto_respuesta)

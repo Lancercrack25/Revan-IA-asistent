@@ -184,8 +184,9 @@ body, html {
     box-shadow: 0 0 10px var(--cyan);
 }
 
-.cpu-fill { width: 42%; }
-.sync-fill { width: 88%; }
+.cpu-fill { width: 0%; }
+.sync-fill { width: 0%; }
+.meter .fill { transition: width 0.7s ease; }
 
 .live-status {
     display: flex;

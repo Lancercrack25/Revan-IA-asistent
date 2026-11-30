@@ -84,7 +84,7 @@
                             <span class="agent-indicator standby"></span>
                         </div>
 
-                        <div class="agent-item linkable" data-tilt data-tilt-max="10" data-tilt-speed="400" style="cursor: pointer;">
+                        <div id="agent-coder" class="agent-item linkable" data-tilt data-tilt-max="10" data-tilt-speed="400" style="cursor: pointer;">
                             <div class="hex-avatar cyan"><i class="fa-solid fa-code"></i></div>
                             <div class="agent-details">
                                 <span class="name">CODER AGENT</span>
@@ -93,7 +93,7 @@
                             <span class="agent-indicator online"></span>
                         </div>
 
-                        <div class="agent-item linkable"  data-tilt data-tilt-max="10" data-tilt-speed="400" style="cursor: pointer;">
+                        <div id="agent-creative" class="agent-item linkable" data-tilt data-tilt-max="10" data-tilt-speed="400" style="cursor: pointer;">
                             <div class="hex-avatar magenta"><i class="fa-solid fa-palette"></i></div>
                             <div class="agent-details">
                                 <span class="name">CREATIVE AGENT</span>
@@ -324,9 +324,9 @@
         <footer class="hud-footer">
             <div class="input-container">
                 <i class="fa-solid fa-terminal prompt-icon"></i>
-                <input type="text" id="cmd-input" placeholder="Escribe un comando táctico o presiona Enter..." autocomplete="off">
+                <input type="text" id="cmd-input" placeholder="Escribe un comando táctico o presiona Enter...  (↑ historial · / para enfocar)" autocomplete="off">
                 <button id="btn-send" onclick="enviarComando()">
-                    <i class="fa-solid fa-paper-plane"></i> EXECUTAR
+                    <i class="fa-solid fa-paper-plane"></i> EJECUTAR
                 </button>
             </div>
         </footer>
@@ -335,6 +335,7 @@
     <!-- Librerías JS Externas -->
     <script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/vanilla-tilt/1.8.0/vanilla-tilt.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/motion@11.18.2/dist/motion.js"></script>
     <script src="/static/dashboard.js"></script>
 </body>
 </html>
