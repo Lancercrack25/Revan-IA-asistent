@@ -1,6 +1,7 @@
 # REVAN — Asistente de Escritorio con IA
 
-<img width="820" height="680" alt="image" src="https://github.com/user-attachments/assets/dc076584-740a-4458-a346-3bbe843bc19b" />
+<img width="820" height="680" alt="image" src="https://github.com/user-attachments/assets/e876d202-e6d8-466b-bbcb-2f0894d00847" />
+
 
 Asistente personal por voz y texto para Windows, con orquestación por LLM (**NVIDIA NIM**), control nativo del sistema operativo, agentes especializados (código, imágenes, electrónica, geolocalización 3D) y un dashboard web táctico en tiempo real.
 
@@ -198,6 +199,9 @@ Consulta [`test/comandos.txt`](./test/comandos.txt) para ver el catálogo comple
 
 **Rendimiento en vivo**
 <img width="920" height="880" alt="image" src="https://github.com/user-attachments/assets/9dcac5ca-a3e0-400c-b023-33ccf98752ec" />
+
+**Modulo de exploracion (Interfaz dedicada)**
+<img width="920" height="880" alt="image" src="https://github.com/user-attachments/assets/55eeb12c-8c04-45d1-9e32-ed84fc6a88a0" />
 
 ---
 
