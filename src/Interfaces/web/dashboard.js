@@ -19,11 +19,11 @@ Object.values(AUDIO_CACHE).forEach(a => { a.preload = 'auto'; });
 function unlockAudioEngine() {
     if (userInteracted) return;
     userInteracted = true;
-    
+
     const dummy = AUDIO_CACHE.click.cloneNode();
     dummy.volume = 0.01;
     dummy.play().then(() => dummy.pause()).catch(() => {});
-    
+
     window.removeEventListener('pointerdown', unlockAudioEngine);
     window.removeEventListener('keydown', unlockAudioEngine);
 }
@@ -44,12 +44,11 @@ function playDirectSound(type, volume = 0.8) {
 // Reproduce Clic de forma garantizada y ejecuta un callback al terminar o iniciar
 function playClickAndNavigate(callbackUrl = null) {
     unlockAudioEngine();
-    
+
     try {
         const clickAudio = AUDIO_CACHE.click.cloneNode();
         clickAudio.volume = 1.1;
 
-        // Si hay una redirección, esperamos a que el audio inicie/avance
         if (callbackUrl) {
             let navigated = false;
 
@@ -60,14 +59,12 @@ function playClickAndNavigate(callbackUrl = null) {
                 }
             };
 
-            // Intentar reproducir y dar tiempo al efecto sonoro
             clickAudio.play().then(() => {
-                setTimeout(goToPage, 180); // 180ms para escuchar la ráfaga del clic
+                setTimeout(goToPage, 180);
             }).catch(() => {
-                goToPage(); // Si falla el audio, redirige de todos modos
+                goToPage();
             });
 
-            // Respaldo por si el archivo de audio tarda en cargar
             setTimeout(goToPage, 250);
         } else {
             clickAudio.play().catch(() => {});
@@ -90,10 +87,9 @@ document.addEventListener("DOMContentLoaded", () => {
     setupGlobalAudioListeners();
     entradaEscalonada();
 
-    // Reproduce sections.mp3 SOLO al entrar a un módulo secundario
     const currentPath = window.location.pathname;
     const isDashboard = currentPath === "/" || currentPath === "/index.html";
-    
+
     if (!isDashboard) {
         setTimeout(() => {
             playSectionSFX();
@@ -105,13 +101,11 @@ let currentHoveredElement = null;
 let estadoRevanDash = "";
 let colorEstadoDash = "";
 
-
 function setupGlobalAudioListeners() {
-    
     // 1. HOVER ÚNICO
     document.addEventListener('mouseover', (e) => {
         const target = e.target.closest('button, a, .card, .module-card, .keyword-card, .hud-btn, .btn-back, [onclick]');
-        
+
         if (target && target !== currentHoveredElement) {
             currentHoveredElement = target;
             playHoverSFX();
@@ -127,19 +121,18 @@ function setupGlobalAudioListeners() {
         }
     });
 
-    // 2. INTERCEPTOR DE CLICS PARA ELEMENTOS QUE NO REDIRIGEN (Botones simples/Inputs)
+    // 2. INTERCEPTOR DE CLICS PARA ELEMENTOS QUE NO REDIRIGEN
     document.addEventListener('pointerdown', (e) => {
         unlockAudioEngine();
         const target = e.target.closest('button, .hud-btn, .btn-back, [onclick]');
         const isLink = e.target.closest('a, .module-card');
-        
-        // Si no es un enlace de módulo, reproducimos el clic simple inmediatamente
+
         if (target && !isLink) {
             playClickAndNavigate(null);
         }
     }, true);
 
-    // 3. INTERCEPTOR DE ENLACES Y MÓDULOS (Garantiza reproducir clicks.mp3 antes de irse)
+    // 3. INTERCEPTOR DE ENLACES INTERNOS (respeta target="_blank" como Google Maps)
     document.addEventListener('click', (e) => {
         const link = e.target.closest('a');
         if (link && link.href && !link.href.startsWith('#') && link.target !== '_blank') {
@@ -198,36 +191,42 @@ function initTilt() {
     }
 }
 
-// CAMBIO DE VISTAS EN SPA (Vista Táctica, Coder, Creative, Esfera 3D)
+// CAMBIO DE VISTAS EN SPA (Vista Táctica, Esfera 3D, World Explorer)
 function switchView(vista) {
     playSectionSFX();
 
-    // 1. Ocultar todos los paneles de vista SPA
     const panels = document.querySelectorAll('.view-panel');
     panels.forEach(p => p.classList.remove('active'));
 
-    // 2. Desactivar todos los botones de la barra de navegación HUD
     const buttons = document.querySelectorAll('.hud-switcher .nav-btn');
     buttons.forEach(b => b.classList.remove('active'));
 
-    // 3. Activar el panel seleccionado y su respectivo botón
     const targetPanel = document.getElementById(`view-${vista}`);
     const targetBtn = document.getElementById(`btn-${vista}`);
 
     if (targetPanel) targetPanel.classList.add('active');
     if (targetBtn) targetBtn.classList.add('active');
 
-    // 4. Lógica de carga bajo demanda para el núcleo 3D (Iframe)
     if (vista === "esfera") {
         const iframe = document.getElementById("iframe-esfera");
         if (iframe && !iframe.getAttribute("src")) {
             iframe.src = "/esfera";
         }
+    } else if (vista === "world") {
+        // Recalcula dimensiones del canvas WebGL del globo al hacerse visible
+        setTimeout(() => {
+            window.dispatchEvent(new Event("resize"));
+        }, 60);
+
+        const M = window.Motion;
+        const topbar = document.querySelector(".we-topbar");
+        if (M && topbar && !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+            M.animate(topbar, { opacity: [0, 1], y: [-12, 0] }, { duration: 0.4, ease: [0.22, 1, 0.36, 1] });
+        }
     }
 }
 
 function setupModuleNavigation() {
-    // Módulos tácticos principales
     const rutasModulos = {
         'btn-camera': '/modulos/camera',
         'btn-phone': '/modulos/phone',
@@ -255,7 +254,6 @@ function setupModuleNavigation() {
         }
     });
 
-    // Enlaces para los Agentes en el Roster Lateral
     const agentCoder = document.getElementById('agent-coder');
     if (agentCoder) {
         agentCoder.addEventListener("click", (e) => {
@@ -273,6 +271,17 @@ function setupModuleNavigation() {
             playClickAndNavigate('/creative_interface.html');
         });
     }
+}
+
+function animarTarjetaWorldExplorer() {
+    const M = window.Motion;
+    const card = document.getElementById("we-preview-card");
+    if (!M || !card || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+    M.animate(
+        card,
+        { opacity: [0, 1], y: [22, 0], scale: [0.96, 1] },
+        { duration: 0.45, ease: [0.22, 1, 0.36, 1] }
+    );
 }
 
 function conectarWebSocket() {
@@ -299,6 +308,19 @@ function conectarWebSocket() {
                 updateLiveBeacon(true);
             } else if (data.tipo === "rendimiento_update" && data.datos) {
                 window.dispatchEvent(new CustomEvent("revan:rendimiento", { detail: data.datos }));
+            } else if (data.tipo === "world_explorer_preview") {
+                const destino = data.destino || data;
+                addLog(`[WORLD EXPLORER]: Destino fijado -> ${destino.lugar || "Coordenadas"}`, "system");
+
+                const panelWorld = document.getElementById("view-world");
+                if (panelWorld && !panelWorld.classList.contains("active")) {
+                    switchView("world");
+                }
+
+                if (typeof window.proyectarDestinoEnGlobo === "function") {
+                    window.proyectarDestinoEnGlobo(destino);
+                    setTimeout(animarTarjetaWorldExplorer, 140);
+                }
             }
         } catch (e) {
             addLog(`> RAW: ${event.data}`, "system");
@@ -337,7 +359,6 @@ function setupInputEvents() {
                 input.value = historialCmd[posHistorial] || "";
             }
         });
-        // Atajo: "/" enfoca la barra de comandos desde cualquier parte
         document.addEventListener("keydown", (e) => {
             if (e.key === "/" && document.activeElement !== input && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) {
                 e.preventDefault();
@@ -380,10 +401,10 @@ function addLog(msg, type = "system") {
 
     const div = document.createElement("div");
     div.className = `log-entry ${type}`;
-    
+
     const timestamp = new Date().toLocaleTimeString('es-ES', { hour12: false });
     div.textContent = `[${timestamp}] ${msg}`;
-    
+
     logBox.appendChild(div);
     logBox.scrollTop = logBox.scrollHeight;
 }
@@ -421,14 +442,19 @@ function updateLiveBeacon(online) {
     }
 }
 
-// Entrada escalonada de paneles y tarjetas (solo opacity/filter: no interfiere con VanillaTilt)
+// Entrada escalonada de paneles y tarjetas
 function entradaEscalonada() {
     const M = window.Motion;
     if (!M || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
     const mover = (selector, retraso) => {
         const els = document.querySelectorAll(selector);
-        if (els.length) M.animate(els, { opacity: [0, 1], filter: ["blur(8px)", "blur(0px)"] },
-            { duration: 0.55, delay: M.stagger(retraso), ease: [0.22, 1, 0.36, 1] });
+        if (els.length) {
+            M.animate(
+                els,
+                { opacity: [0, 1], filter: ["blur(8px)", "blur(0px)"] },
+                { duration: 0.55, delay: M.stagger(retraso), ease: [0.22, 1, 0.36, 1] }
+            );
+        }
     };
     mover(".agent-item", 0.07);
     mover(".module-card", 0.045);

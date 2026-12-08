@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>REVAN // MÓDULO WORLD EXPLORER</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/styles/dashboard.css">
+    <link rel="stylesheet" href="/styles/info_world.css">
+</head>
+<body>
+    <div id="particles-js"></div>
+    <div class="cyber-overlay"></div>
+
+    <div class="hud-frame iw-shell">
+        <header class="hud-header">
+            <div class="brand-core">
+                <div class="reactor-icon"><div class="core-pulse"></div></div>
+                <div class="title-group">
+                    <h1 class="glitch-text">WORLD EXPLORER</h1>
+                    <span class="sub-text">SRC // MAPS // GLOBAL RECON & 3D GLOBE</span>
+                </div>
+            </div>
+            <nav class="hud-switcher">
+                <a href="/?vista=world" class="nav-btn active">
+                    <i class="fa-solid fa-earth-americas"></i> ABRIR GLOBO 3D
+                </a>
+                <a href="/" class="nav-btn btn-back">
+                    <i class="fa-solid fa-arrow-left"></i> VISTA TÁCTICA
+                </a>
+            </nav>
+        </header>
+
+        <!-- HERO CON RADAR ANIMADO POR MOTION -->
+        <section class="iw-hero">
+            <div class="iw-hero-info">
+                <h2>SISTEMA DE RECONOCIMIENTO PLANETARIO 3D</h2>
+                <p>
+                    Motor de geolocalización integrado al núcleo de REVAN. Permite triangular cualquier ciudad,
+                    monumento o coordenada mediante voz o texto, proyectar trayectorias orbitales en WebGL y
+                    desplegar vistas previas fotográficas con enlace directo a Google Maps y Street View 360°.
+                </p>
+                <a href="/?vista=world" class="iw-launch-btn">
+                    <i class="fa-solid fa-satellite-dish"></i> INICIAR PROYECCIÓN ORBITAL
+                </a>
+            </div>
+            <div class="iw-radar-widget" aria-hidden="true">
+                <div class="iw-radar-ring"></div>
+                <div class="iw-radar-sweep"></div>
+                <i class="fa-solid fa-earth-americas"></i>
+            </div>
+        </section>
+
+        <!-- TARJETAS ESCALONADAS -->
+        <section class="iw-grid">
+            <div class="module-card cyan-card" style="padding: 20px;">
+                <div class="card-head">
+                    <div class="icon-wrap"><i class="fa-solid fa-globe"></i></div>
+                    <h3>GLOBO HOLOGRÁFICO 3D</h3>
+                </div>
+                <div class="card-body">
+                    <p>Renderizado WebGL interactivo con arcos de trayectoria balística desde Guadalajara, anillos de pulso y vuelo automático de cámara.</p>
+                </div>
+                <div class="card-foot">
+                    <span class="badge"><i class="fa-solid fa-circle"></i> GLOBE.GL + MOTION</span>
+                    <span class="mod-id">RENDER // 3D</span>
+                </div>
+            </div>
+
+            <div class="module-card blue-card" style="padding: 20px;">
+                <div class="card-head">
+                    <div class="icon-wrap"><i class="fa-solid fa-location-dot"></i></div>
+                    <h3>TRIANGULACIÓN & MAPS</h3>
+                </div>
+                <div class="card-body">
+                    <p>Resolución GPS vía OpenStreetMap Nominatim, ficha enciclopédica y fotografía desde Wikipedia REST y salto directo a Google Maps / Street View.</p>
+                </div>
+                <div class="card-foot">
+                    <span class="badge"><i class="fa-solid fa-circle"></i> SINCRONIZADO</span>
+                    <span class="mod-id">API // NOMINATIM</span>
+                </div>
+            </div>
+
+            <div class="module-card teal-card" style="padding: 20px;">
+                <div class="card-head">
+                    <div class="icon-wrap"><i class="fa-solid fa-microphone-lines"></i></div>
+                    <h3>ORQUESTACIÓN POR VOZ</h3>
+                </div>
+                <div class="card-body">
+                    <p>Conectado a NimClient mediante la herramienta <code>recomendar_lugar_mundo</code> y canal WebSocket <code>world_explorer_preview</code>.</p>
+                </div>
+                <div class="card-foot">
+                    <span class="badge"><i class="fa-solid fa-circle"></i> ACTIVO</span>
+                    <span class="mod-id">TOOL // NIMCLIENT</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- COMANDOS DE VOZ INTERACTIVOS (CLIC PARA COPIAR) -->
+        <section class="iw-cmd-panel">
+            <h3><i class="fa-solid fa-terminal"></i> COMANDOS DE VOZ / CHAT DISPONIBLES (CLIC PARA COPIAR)</h3>
+            <div class="iw-cmd-list">
+                <button type="button" class="iw-cmd-chip" data-cmd="Revan, ubica Kioto en el globo y recomiéndamelo">
+                    "Revan, ubica Kioto en el globo y recomiéndamelo"
+                </button>
+                <button type="button" class="iw-cmd-chip" data-cmd="Explora Machu Picchu en el mapa">
+                    "Explora Machu Picchu en el mapa"
+                </button>
+                <button type="button" class="iw-cmd-chip" data-cmd="Recomiéndame un destino en Islandia y muéstralo">
+                    "Recomiéndame un destino en Islandia y muéstralo"
+                </button>
+                <button type="button" class="iw-cmd-chip" data-cmd="Fija coordenadas del Coliseo Romano">
+                    "Fija coordenadas del Coliseo Romano"
+                </button>
+            </div>
+        </section>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/motion@11.18.2/dist/motion.js"></script>
+    <script src="/static/info_world.js"></script>
+    <script src="/static/dashboard.js"></script>
+</body>
+</html>

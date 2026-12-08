@@ -57,7 +57,9 @@ from src.Security.proteccion_contenido import envolver_contenido_externo
 from src.Interfaces.servidor import (
     transmitir_desde_hilo_externo,
     transmitir_verdadera_forma_desde_hilo_externo,
+    transmitir_destino_mundo_desde_hilo_externo,
 )
+from src.Maps.explorer_service import buscar_y_preparar_destino
 
 def _cargar_modulo_electronics(nombre_archivo: str):
     ruta_carpeta = os.path.join(
@@ -571,6 +573,35 @@ HERRAMIENTAS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "recomendar_lugar_mundo",
+            "description": (
+                "Busca o recomienda un lugar, ciudad, monumento o destino turístico en el mundo, "
+                "proyecta sus coordenadas en el Globo 3D interactivo del Dashboard con vista previa "
+                "fotográfica y genera el enlace directo a Google Maps."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "lugar": {
+                        "type": "string",
+                        "description": "Nombre del lugar, ciudad o monumento (ej. 'Kioto', 'Machu Picchu', 'Coliseo Romano').",
+                    },
+                    "pais_o_zona": {
+                        "type": "string",
+                        "description": "País o región para precisar la ubicación (opcional).",
+                    },
+                    "motivo": {
+                        "type": "string",
+                        "description": "Breve explicación de por qué recomiendas visitar este sitio.",
+                    },
+                },
+                "required": ["lugar"],
+            },
+        },
+    },
 ]
 
 
@@ -728,6 +759,7 @@ class NimClient:
         "crear_hoja_excel": "documentos",
         "contar_correos_no_leidos": "correo",
         "leer_correos_recientes": "correo",
+        "recomendar_lugar_mundo": "investigacion",
     }
 
     @staticmethod
@@ -956,6 +988,23 @@ class NimClient:
                 resultado = enviar_comando_serial(comando=comando, puerto=puerto)
                 registrar_accion_sistema(f"enviar_serial({comando})", resultado, "ELECTRONICS_WRITE")
                 return resultado
+            
+            elif nombre == "recomendar_lugar_mundo":
+                lugar = argumentos.get("lugar", "")
+                pais = argumentos.get("pais_o_zona", "")
+                motivo = argumentos.get("motivo", "")
+                res_geo = buscar_y_preparar_destino(lugar=lugar, motivo=motivo, pais_o_zona=pais)
+                if not res_geo.get("ok"):
+                    return res_geo.get("error", "No pude ubicar ese destino en el globo, Señor.")
+
+                payload = res_geo["payload"]
+                transmitir_destino_mundo_desde_hilo_externo(payload)
+                registrar_accion_sistema(f"world_explorer({lugar})", payload["google_maps_url"], "WORLD_EXPLORER")
+                return (
+                    f"Destino '{payload['lugar']}' fijado en el globo holográfico del Dashboard "
+                    f"({payload['lat']:.4f}, {payload['lng']:.4f}). Enlace a Google Maps listo: "
+                    f"{payload['google_maps_url']}"
+                )
 
             return f"Herramienta '{nombre}' no reconocida."
 

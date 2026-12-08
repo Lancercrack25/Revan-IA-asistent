@@ -1,22 +1,37 @@
 import os
+import re
 import sys
 import time
 import threading
-import subprocess
+import webbrowser
 import unicodedata
 
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 sys.dont_write_bytecode = True
 
-from src.Core.NimClient import NimClient
+from src.Core.NimClient import NimClient, procesar_confirmacion_serial
 from src.Core.Elevenlabs_client import ElevenLabsClient
 from src.Core.microphone_client import MicrophoneClient
 from src.Core.Config_loader import cargar_ajustes, cargar_credenciales
 from src.Core.text_utils import limpiar_texto_para_voz
 from src.Automation.System_commands import desplegar_monitores_windows
-from src.Automation.work_apps_actions import abrir_teams, abrir_outlook, abrir_vscode, abrir_google_meet, abrir_google_drive
-from src.Interfaces.servidor import (iniciar_servidor_ui,transmitir_desde_hilo_externo,transmitir_chat_desde_hilo_externo,
-    registrar_manejador_comando_texto,registrar_manejador_comando_coder,registrar_manejador_comando_creative,transmitir_respuesta_coder_desde_hilo_externo,transmitir_respuesta_creative_desde_hilo_externo,transmitir_rendimiento_desde_hilo_externo,
+from src.Automation.work_apps_actions import (
+    abrir_teams,
+    abrir_outlook,
+    abrir_vscode,
+    abrir_google_meet,
+    abrir_google_drive,
+)
+from src.Interfaces.servidor import (
+    iniciar_servidor_ui,
+    transmitir_desde_hilo_externo,
+    transmitir_chat_desde_hilo_externo,
+    registrar_manejador_comando_texto,
+    registrar_manejador_comando_coder,
+    registrar_manejador_comando_creative,
+    transmitir_respuesta_coder_desde_hilo_externo,
+    transmitir_respuesta_creative_desde_hilo_externo,
+    transmitir_rendimiento_desde_hilo_externo,
 )
 from src.Productividad.rendimiento_general import obtener_snapshot_completo
 from src.Database.init import inicializar_base_datos
@@ -27,14 +42,23 @@ from src.Camara.esfera_control import iniciar_control_esfera, detener_control_es
 from src.Network.analize_network import analizar_red, abrir_terminal_ping, abrir_terminal_scan
 from src.Network.velocidad_latencia import probar_velocidad_con_navegador, reportar_latencia
 from src.Network.busqueda_intrusos import detectar_intrusos, marcar_todos_como_conocidos
-from src.Phone.whatsapp_service import preparar_envio_inteligente, confirmar_envio_inteligente, cancelar_envio_pendiente
-from src.Emails.email_control import (leer_ultimos_correos, contar_correos_sin_leer,preparar_borrador_correo, confirmar_envio_correo, cancelar_borrador_correo)
+from src.Phone.whatsapp_service import (
+    preparar_envio_inteligente,
+    confirmar_envio_inteligente,
+    cancelar_envio_pendiente,
+)
+from src.Emails.email_control import (
+    leer_ultimos_correos,
+    contar_correos_sin_leer,
+    preparar_borrador_correo,
+    confirmar_envio_correo,
+    cancelar_borrador_correo,
+)
 from src.Emails.registro_agenda import agendar_evento, consultar_agenda_hoy
 from src.Emails.utils.nlp_date_parser import parsear_fecha_natural
 from src.Sounds.sounds_main import reproducir_sfx
 from src.Sounds.music_detector.detector import identificar_y_abrir_cancion
 from src.Coder_agent.coder_agent import ejecutar_tarea_codigo, procesar_confirmacion_codigo
-from src.Core.NimClient import procesar_confirmacion_serial
 from src.Creative_agent.creative_agent import generar_imagen
 
 cerebro_ia = None
@@ -61,10 +85,17 @@ PALABRAS_CLAVE_ACCION = [
     "programa", "programar", "codigo", "script",
     "teams", "outlook", "vscode", "meet", "drive", "trabajo",
     "imagen", "dibujar", "sensor", "electronica", "hardware", "placa", "microcontrolador",
-    "componente", "pin", "voltaje", "circuito", "gpio","rendimiento", "productividad", "cpu", "ram", "memoria",
-    "reporte", "metricas", "optimiza", "recursos", "sistema","forma", "revela", "muestrate", "apariencia", "holograma",
-    "pausa", "pausar", "reanuda", "reanudar", "siguiente", "anterior", "silencia", "volumen"
+    "componente", "pin", "voltaje", "circuito", "gpio", "rendimiento", "productividad", "cpu", "ram", "memoria",
+    "reporte", "metricas", "optimiza", "recursos", "sistema", "forma", "revela", "muestrate", "apariencia", "holograma",
+    "pausa", "pausar", "reanuda", "reanudar", "siguiente", "anterior", "silencia", "volumen",
+    "nota", "notas", "consulta", "recuerdame","mapa", "globo", "mundo", "explora", "explorar", "ubica", "ubicar",
+    "lugar", "lugares", "destino", "destinos", "visitar", "viajar", "coordenadas",
 ]
+
+_PATRON_PALABRAS_ACCION = re.compile(
+    r"\b(?:" + "|".join(re.escape(p) for p in PALABRAS_CLAVE_ACCION) + r")\b"
+)
+
 
 def quitar_acentos(texto: str) -> str:
     if not texto:
@@ -74,16 +105,18 @@ def quitar_acentos(texto: str) -> str:
         if unicodedata.category(c) != 'Mn'
     )
 
+
 def es_intencion_de_comando(texto: str) -> bool:
     texto_sin_acentos = quitar_acentos(texto.lower())
-    es_orden = any(palabra in texto_sin_acentos for palabra in PALABRAS_CLAVE_ACCION)
-    
+    es_orden = bool(_PATRON_PALABRAS_ACCION.search(texto_sin_acentos))
+
     if es_orden:
         print("Clasificado localmente -> ORDEN")
     else:
         print("Clasificado localmente -> CONVERSACIÓN")
-        
+
     return es_orden
+
 
 def hilo_servidor_web():
     try:
@@ -92,11 +125,13 @@ def hilo_servidor_web():
     except Exception as e:
         print(f" Error en el servidor web de la esfera: {e}")
 
+
 def sincronizar_estado_esfera(estado, color_hex):
     try:
         transmitir_desde_hilo_externo(estado, color_hex)
     except Exception as e:
         print(f" Error al sincronizar esfera: {e}")
+
 
 def hablar_sincronizado(accion_de_voz):
     global esta_hablando
@@ -108,7 +143,10 @@ def hablar_sincronizado(accion_de_voz):
 
     def _avisar_reproduciendo():
         sincronizar_estado_esfera("HABLANDO", "#ff0055")
-        print(f"[Esfera] -> HABLANDO (rojo) a las {time.strftime('%H:%M:%S')}, {time.time() - t_inicio_habla:.2f}s después de decidir hablar (esto ya es cuando el audio suena de verdad)")
+        print(
+            f"[Esfera] -> HABLANDO (rojo) a las {time.strftime('%H:%M:%S')}, "
+            f"{time.time() - t_inicio_habla:.2f}s después de decidir hablar"
+        )
 
     def _tarea():
         global esta_hablando
@@ -125,21 +163,18 @@ def hablar_sincronizado(accion_de_voz):
 
     threading.Thread(target=_tarea, daemon=True).start()
 
+
 def hablar_filler(texto: str):
-    """
-    Para las frases cortas de relleno ('Un momento, Señor, estoy...') que
-    antes llamaban a hablar_en_hilo_seguro() directo -sin tocar
-    esta_hablando ni la esfera en absoluto-. Usa el mismo voz_ia que el
-    resto del asistente y pasa por hablar_sincronizado() para que la esfera
-    también se ponga roja durante estos mensajes.
-    """
+    """Frases cortas de transición sincronizadas con la esfera."""
     hablar_sincronizado(lambda avisar: voz_ia.hablar(texto, avisar_reproduciendo=avisar) if voz_ia else None)
+
 
 def sincronizar_chat_dashboard(rol: str, texto: str):
     try:
         transmitir_chat_desde_hilo_externo(rol, texto)
     except Exception as e:
         print(f" Error al sincronizar chat del dashboard: {e}")
+
 
 def activar_kill_switch() -> str:
     from src.Security.auditoria import registrar_evento, NIVEL_ADVERTENCIA
@@ -185,6 +220,7 @@ def activar_kill_switch() -> str:
         return "Alto total, Señor. " + "; ".join(acciones_detenidas) + "."
     return "Alto total, Señor. No había ninguna acción pendiente ni módulo activo que detener."
 
+
 def apagar_sistema():
     global sistema_activo, esta_hablando
     print("\n[REVAN]: Iniciando secuencia de desconexión...")
@@ -206,6 +242,7 @@ def apagar_sistema():
 
     print("[REVAN]: Sistema totalmente apagado.")
     sys.exit(0)
+
 
 def procesar_comando_coder(prompt: str):
     if not prompt or not prompt.strip():
@@ -236,6 +273,7 @@ def procesar_comando_creative(prompt: str):
 
     threading.Thread(target=_tarea, daemon=True).start()
 
+
 def encender_sistemas():
     global cerebro_ia, gemini_ia, voz_ia, oidos_ia, titulo, sistema_activo, esta_hablando
     sistema_activo = True
@@ -257,21 +295,24 @@ def encender_sistemas():
         voz_ia.precalentar_en_hilo()
         sincronizar_chat_dashboard("revan", f"Sistemas en línea, {titulo}. Listo para recibir instrucciones.")
         try:
-            subprocess.Popen(
-                ["cmd", "/c", "start", "brave", "http://127.0.0.1:8000"],
-                shell=False
-            )
+            webbrowser.open("http://127.0.0.1:8000")
             print("[2/2] Núcleo Web Desplegado (Esfera 3D + Dashboard).")
         except Exception as e:
             print(f" Error al lanzar la interfaz web: {e}")
+
         registrar_manejador_comando_texto(procesar_comando_texto)
         registrar_manejador_comando_coder(procesar_comando_coder)
         registrar_manejador_comando_creative(procesar_comando_creative)
-        reproducir_sfx("welcome", "Bienvenida",volumen=1.2)
+        reproducir_sfx("welcome", "Bienvenida", volumen=1.2)
 
         def saludo_inicial(avisar):
             if voz_ia:
-                voz_ia.hablar(f"Bienvenido, {titulo}. Sistemas principales en línea,módulos y agentes han sido sincronizados exitosamente.un honor estar de vuelta listo para ejecutar sus nuevas ideas, ¿Que es lo que tiene en mente hoy {titulo}?", avisar_reproduciendo=avisar)
+                voz_ia.hablar(
+                    f"Bienvenido, {titulo}. Sistemas principales en línea, módulos y agentes han sido "
+                    f"sincronizados exitosamente. Un honor estar de vuelta listo para ejecutar sus nuevas "
+                    f"ideas, ¿Qué es lo que tiene en mente hoy {titulo}?",
+                    avisar_reproduciendo=avisar,
+                )
 
         hablar_sincronizado(saludo_inicial)
         hilo_voz = threading.Thread(target=bucle_escucha_hilo, daemon=True)
@@ -284,11 +325,13 @@ def encender_sistemas():
         sincronizar_estado_esfera("ERROR", "#f85149")
         print(f" Error crítico al inicializar las APIs locales: {e}")
 
+
 def bucle_escucha_hilo():
     global sistema_activo
     while sistema_activo:
         procesar_ciclo_voz()
         time.sleep(0.05)
+
 
 def bucle_rendimiento_hilo(intervalo_segundos: float = 4.0):
     global sistema_activo
@@ -299,6 +342,7 @@ def bucle_rendimiento_hilo(intervalo_segundos: float = 4.0):
         except Exception as e:
             print(f"[Rendimiento] Error tomando snapshot: {e}")
         time.sleep(intervalo_segundos)
+
 
 def procesar_ciclo_voz():
     global oidos_ia, ultima_interaccion, esta_hablando
@@ -348,6 +392,7 @@ def procesar_ciclo_voz():
         print(f"Error en el bucle táctico de voz: {e}")
         sincronizar_estado_esfera("ESPERA", "#0077ff")
 
+
 def procesar_comando_texto(texto: str):
     """Procesa mensajes que entran directamente desde el dashboard web."""
     global ultima_interaccion
@@ -358,8 +403,9 @@ def procesar_comando_texto(texto: str):
     threading.Thread(
         target=ejecutar_orden,
         args=(texto.strip(), texto.strip()),
-        daemon=True
+        daemon=True,
     ).start()
+
 
 def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
     global cerebro_ia, gemini_ia, voz_ia, ultima_interaccion, esta_hablando
@@ -378,11 +424,13 @@ def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
 
         hablar_sincronizado(_hablar)
         ultima_interaccion = time.time()
+
     try:
         # --- 1. SALUDOS BÁSICOS ---
         saludos_basicos = [
             "hola", "hola revan", "buenos dias", "buenas tardes", "buenas noches",
-            "como estas", "hola como estas", "como estas revan", "que tal", "hola como estas ?", "que rollo", "que onda", "que pedo"
+            "como estas", "hola como estas", "como estas revan", "que tal",
+            "hola como estas ?", "que rollo", "que onda", "que pedo",
         ]
         if orden_limpia_sin_acentos.strip().rstrip("?") in saludos_basicos:
             print("Saludo común detectado. Respondiendo localmente sin gastar tokens.")
@@ -393,6 +441,7 @@ def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
         if any(cmd in orden_limpia_sin_acentos for cmd in palabras_desconexion):
             apagar_sistema()
             return
+
         palabras_kill_switch = ["para todo", "alto total", "detente todo", "cancela todo", "emergencia"]
         if any(cmd in orden_limpia_sin_acentos for cmd in palabras_kill_switch):
             _hablar_y_mostrar(activar_kill_switch())
@@ -424,7 +473,13 @@ def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
 
             if activar:
                 sincronizar_estado_esfera("PROCESANDO", "#ff0055")
-                ruta_local = os.path.join(os.path.dirname(os.path.abspath(__file__)), "src", "Interfaces", "web", "revan_true_form.png")
+                ruta_local = os.path.join(
+                    os.path.dirname(os.path.abspath(__file__)),
+                    "src",
+                    "Interfaces",
+                    "web",
+                    "revan_true_form.png",
+                )
                 if regenerar or not os.path.exists(ruta_local):
                     hablar_filler(f"Sintetizando proyección holográfica de mi verdadera forma, {titulo}...")
                     url_web = generar_avatar_verdadera_forma(estilo=orden_limpia if regenerar else "")
@@ -437,11 +492,12 @@ def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
                 transmitir_verdadera_forma_desde_hilo_externo(activar=False)
                 _hablar_y_mostrar(f"Holograma replegado. Núcleo neuronal estándar restaurado, {titulo}.")
             return
+
         # --- 2. MÓDULO RECONOCIMIENTO DE MÚSICA / CANCIONES ---
         palabras_reconocer_cancion = [
             "cual es esta cancion", "puedes adivinar esta cancion", "que cancion es esta",
             "que cancion esta sonando", "adivina esta cancion", "reconoce esta cancion",
-            "como se llama esta cancion", "identifica esta cancion", "que cancion suena"
+            "como se llama esta cancion", "identifica esta cancion", "que cancion suena",
         ]
         if any(cmd in orden_limpia_sin_acentos for cmd in palabras_reconocer_cancion):
             reproducir_sfx("modules", "Sonidos")
@@ -450,17 +506,28 @@ def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
             respuesta_musica = identificar_y_abrir_cancion()
             _hablar_y_mostrar(respuesta_musica)
             return
+
         # --- 3. MÓDULO EMAIL ---
-        es_conteo_correo = any(p in orden_limpia_sin_acentos for p in ["cuantos correos", "correos por ver", "correos pendientes", "correos sin leer"])
+        es_conteo_correo = any(
+            p in orden_limpia_sin_acentos
+            for p in ["cuantos correos", "correos por ver", "correos pendientes", "correos sin leer"]
+        )
         es_consulta_correo = not es_conteo_correo and any(
-            p in orden_limpia_sin_acentos for p in [
-                "leer correo", "revisar correo", "mis correos", "ver correos", 
+            p in orden_limpia_sin_acentos
+            for p in [
+                "leer correo", "revisar correo", "mis correos", "ver correos",
                 "buzon", "ultimos correos", "cuales son los correos", "cuales son los ultimos correos",
-                "que correos tengo", "mis ultimos correos"
+                "que correos tengo", "mis ultimos correos",
             ]
-        )       
-        es_redaccion_asistida = any(p in orden_limpia_sin_acentos for p in ["ayudame a redactar", "redacta un correo", "escribe un correo", "haz un correo"])
-        es_envio_directo = not es_redaccion_asistida and any(p in orden_limpia_sin_acentos for p in ["enviar correo", "manda un correo", "mandar correo", "envia un correo", "manda correo", "envia correo"])
+        )
+        es_redaccion_asistida = any(
+            p in orden_limpia_sin_acentos
+            for p in ["ayudame a redactar", "redacta un correo", "escribe un correo", "haz un correo"]
+        )
+        es_envio_directo = not es_redaccion_asistida and any(
+            p in orden_limpia_sin_acentos
+            for p in ["enviar correo", "manda un correo", "mandar correo", "envia un correo", "manda correo", "envia correo"]
+        )
         es_confirmar_mail = any(p in orden_limpia_sin_acentos for p in ["confirma el correo", "envia el correo", "confirmo correo"])
         es_cancelar_mail = any(p in orden_limpia_sin_acentos for p in ["cancela el correo", "descarta el correo"])
 
@@ -496,8 +563,15 @@ def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
         if es_redaccion_asistida:
             reproducir_sfx("modules", "emails")
             sincronizar_estado_esfera("PROCESANDO", "#ffaa00")
-            prompt_redaccion = f"Redacta un correo profesional basado en esta solicitud del usuario: '{orden_limpia}'. Devuelve únicamente el asunto y el cuerpo del mensaje bien formateados."
-            cuerpo_generado = cerebro_ia.generar_respuesta(prompt_redaccion) if cerebro_ia else "No fue posible generar la redacción automáticamente."
+            prompt_redaccion = (
+                f"Redacta un correo profesional basado en esta solicitud del usuario: '{orden_limpia}'. "
+                f"Devuelve únicamente el asunto y el cuerpo del mensaje bien formateados."
+            )
+            cuerpo_generado = (
+                cerebro_ia.generar_respuesta(prompt_redaccion)
+                if cerebro_ia
+                else "No fue posible generar la redacción automáticamente."
+            )
             destinatario = "correo_por_defecto@ejemplo.com"
             if " a " in orden_limpia:
                 partes = orden_limpia.split(" a ", 1)
@@ -519,7 +593,11 @@ def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
                     if len(partes_asunto) > 1:
                         partes_mensaje = partes_asunto[1].split(" y mensaje ", 1)
                         asunto = partes_mensaje[0].strip()
-                        cuerpo = partes_mensaje[1].strip() if len(partes_mensaje) > 1 else "Mensaje enviado desde REVAN Assistant."
+                        cuerpo = (
+                            partes_mensaje[1].strip()
+                            if len(partes_mensaje) > 1
+                            else "Mensaje enviado desde REVAN Assistant."
+                        )
                     else:
                         asunto = "Notificación de REVAN Assistant"
                         cuerpo = "Mensaje sin cuerpo especificado."
@@ -527,13 +605,22 @@ def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
                     _hablar_y_mostrar(respuesta_preparada)
                     return
                 else:
-                    _hablar_y_mostrar("Indíqueme el correo con el formato: envía un correo a 'destinatario' con asunto 'tema' y mensaje 'texto'.")
+                    _hablar_y_mostrar(
+                        "Indíqueme el correo con el formato: envía un correo a 'destinatario' con asunto 'tema' y mensaje 'texto'."
+                    )
                     return
             except Exception as err_mail:
                 print(f"[Email Error]: {err_mail}")
 
-        es_consulta_agenda = any(p in orden_limpia_sin_acentos for p in ["que tengo hoy", "agenda hoy", "eventos de hoy", "mis citas de hoy", "agenda del dia"])
-        es_crear_evento = any(p in orden_limpia_sin_acentos for p in ["agendar", "agenda una", "agenda un", "crea un evento", "crear evento", "recuerdame"])
+        # --- 4. MÓDULO AGENDA ---
+        es_consulta_agenda = any(
+            p in orden_limpia_sin_acentos
+            for p in ["que tengo hoy", "agenda hoy", "eventos de hoy", "mis citas de hoy", "agenda del dia"]
+        )
+        es_crear_evento = any(
+            p in orden_limpia_sin_acentos
+            for p in ["agendar", "agenda una", "agenda un", "crea un evento", "crear evento", "recuerdame"]
+        )
 
         if es_consulta_agenda:
             reproducir_sfx("modules", "Agenda")
@@ -556,7 +643,7 @@ def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
             resultado_agendado = agendar_evento(
                 titulo=titulo_evento,
                 fecha_hora_str=fecha_iso,
-                duracion_minutos=60
+                duracion_minutos=60,
             )
             if not fecha_reconocida:
                 resultado_agendado += (
@@ -567,8 +654,12 @@ def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
                 )
             _hablar_y_mostrar(resultado_agendado)
             return
-        # --- 5. MÓDULO WHATSAPP ---
-        palabras_whatsapp = ["manda un whatsapp", "envia un whatsapp", "mandale un whatsapp", "enviale un whatsapp", "envia un mensaje", "manda un mensaje"]
+
+        # --- 5. MÓDULO WHATSAPP Y CONFIRMACIONES CORTAS ---
+        palabras_whatsapp = [
+            "manda un whatsapp", "envia un whatsapp", "mandale un whatsapp",
+            "enviale un whatsapp", "envia un mensaje", "manda un mensaje",
+        ]
         es_confirmacion = any(cmd in orden_limpia_sin_acentos for cmd in [
             "confirma", "confirmar", "confirmalo", "envialo", "mandalo",
             "si envialo", "si mandala", "procede", "adelante", "ejecuta",
@@ -578,7 +669,7 @@ def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
             "cancela", "cancelar", "cancelalo", "aborta", "abortar",
             "no lo envies", "detente", "mejor no",
         ])
-      
+
         if len(orden_limpia_sin_acentos.split()) > 4:
             es_confirmacion = False
             es_cancelacion = False
@@ -595,6 +686,12 @@ def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
                 reproducir_sfx("modules", "Electro")
                 _hablar_y_mostrar(resultado_serial)
                 return
+
+            if cerebro_ia and hasattr(cerebro_ia, "_gestor_limpieza"):
+                resultado_limpieza = cerebro_ia._gestor_limpieza.procesar_respuesta(orden_limpia)
+                if resultado_limpieza is not None:
+                    _hablar_y_mostrar(resultado_limpieza)
+                    return
 
         if es_confirmacion:
             reproducir_sfx("modules", "whats")
@@ -623,12 +720,14 @@ def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
                     return
             except Exception as err_wa:
                 print(f"[Modulo Telefono]: Error analizando comando: {err_wa}")
+
+        # --- 6. MÓDULO CÁMARA Y CONTROL DE ESFERA ---
         palabras_iniciar_vigilancia = ["vigila la camara", "vigilancia", "mantente al pendiente de la camara"]
         palabras_detener_vigilancia = ["deja de vigilar", "deten la vigilancia", "detente de vigilar", "para de vigilar"]
 
         if any(cmd in orden_limpia_sin_acentos for cmd in palabras_iniciar_vigilancia):
             reproducir_sfx("modules", "Cam")
-        
+
             def _hablar_desde_camara(texto):
                 hablar_sincronizado(lambda avisar: voz_ia.hablar(texto, avisar_reproduciendo=avisar) if voz_ia else None)
 
@@ -645,7 +744,7 @@ def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
             else:
                 _hablar_y_mostrar("No había ninguna vigilancia activa, Señor.")
             return
-        
+
         raices_control = ["control", "manipul", "mueve", "mover"]
         palabras_detener_intent = ["deja de", "deten", "detente", "para de", "suelta", "quita el control"]
 
@@ -660,27 +759,48 @@ def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
         if "esfera" in orden_limpia_sin_acentos and any(r in orden_limpia_sin_acentos for r in raices_control):
             reproducir_sfx("modules", "Cam")
             if vigilancia_activa():
-                _hablar_y_mostrar("No puedo activar el control por mano mientras la vigilancia esté usando la cámara, Señor. Desactívela primero.")
+                _hablar_y_mostrar(
+                    "No puedo activar el control por mano mientras la vigilancia esté usando la cámara, Señor. Desactívela primero."
+                )
             elif iniciar_control_esfera():
                 _hablar_y_mostrar(f"Control de esfera por mano activado, {titulo}.")
             else:
                 _hablar_y_mostrar("El control de esfera ya estaba activo, Señor.")
             return
+
+        # --- 7. MÓDULO DE RED ---
         palabras_lista = orden_limpia_sin_acentos.split()
-        es_consulta_velocidad = "velocidad" in orden_limpia_sin_acentos and any(p in orden_limpia_sin_acentos for p in ["red", "internet", "conexion"])
-        es_consulta_latencia = "latencia" in orden_limpia_sin_acentos or ("ping" in palabras_lista and "terminal" not in orden_limpia_sin_acentos)
-        es_ping_terminal = "ping" in palabras_lista and any(p in orden_limpia_sin_acentos for p in ["terminal", "cmd", "consola", "haz"])
-        es_escaneo_puertos = any(p in orden_limpia_sin_acentos for p in ["escaneo de puertos", "escanear puertos", "puertos abiertos", "ver conexiones", "netstat"])
+        es_consulta_velocidad = "velocidad" in orden_limpia_sin_acentos and any(
+            p in orden_limpia_sin_acentos for p in ["red", "internet", "conexion"]
+        )
+        es_consulta_latencia = "latencia" in orden_limpia_sin_acentos or (
+            "ping" in palabras_lista and "terminal" not in orden_limpia_sin_acentos
+        )
+        es_ping_terminal = "ping" in palabras_lista and any(
+            p in orden_limpia_sin_acentos for p in ["terminal", "cmd", "consola", "haz"]
+        )
+        es_escaneo_puertos = any(
+            p in orden_limpia_sin_acentos
+            for p in ["escaneo de puertos", "escanear puertos", "puertos abiertos", "ver conexiones", "netstat"]
+        )
         es_consulta_intrusos = any(p in orden_limpia_sin_acentos for p in [
             "intruso", "intrusos", "quien esta conectado",
             "dispositivos conectados", "estoy seguro", "es segura mi red",
             "seguridad de mi red", "mi red es segura",
         ])
-        es_marcar_conocidos = "marca" in orden_limpia_sin_acentos and ("conocido" in orden_limpia_sin_acentos or "conocidos" in orden_limpia_sin_acentos)
+        es_marcar_conocidos = "marca" in orden_limpia_sin_acentos and (
+            "conocido" in orden_limpia_sin_acentos or "conocidos" in orden_limpia_sin_acentos
+        )
         es_consulta_red = (
-            not (es_consulta_velocidad or es_consulta_latencia or es_consulta_intrusos or es_marcar_conocidos or es_escaneo_puertos or es_ping_terminal)
-            and ("red" in palabras_lista or "ip" in palabras_lista or
-                 any(p in orden_limpia_sin_acentos for p in ["internet", "conexion"]))
+            not (
+                es_consulta_velocidad
+                or es_consulta_latencia
+                or es_consulta_intrusos
+                or es_marcar_conocidos
+                or es_escaneo_puertos
+                or es_ping_terminal
+            )
+            and ("red" in palabras_lista or "ip" in palabras_lista or any(p in orden_limpia_sin_acentos for p in ["internet", "conexion"]))
         )
 
         if es_consulta_velocidad:
@@ -698,8 +818,8 @@ def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
 
         if es_ping_terminal:
             reproducir_sfx("modules", "redes")
-            partes_ping = orden_limpia.split("ping")
-            target = partes_ping[-1].replace("a", "").strip() if len(partes_ping) > 1 and partes_ping[-1].strip() else "8.8.8.8"
+            match_ping = re.search(r"\bping\b(?:\s+(?:a|hacia|contra|en))?\s+([^\s]+)", orden_limpia, flags=re.IGNORECASE)
+            target = match_ping.group(1).strip() if match_ping else "8.8.8.8"
             _hablar_y_mostrar(abrir_terminal_ping(target))
             return
 
@@ -728,6 +848,8 @@ def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
             reproducir_sfx("modules", "redes")
             _hablar_y_mostrar(analizar_red())
             return
+
+        # --- 8. ENRUTAMIENTO A AGENTES / LLM ---
         sincronizar_estado_esfera("PROCESANDO", "#ffaa00")
         palabras_abrir_app = ["abre", "abrir", "inicia", "iniciar", "lanza", "lanzar"]
         if any(p in orden_limpia_sin_acentos.split() for p in palabras_abrir_app):
@@ -741,13 +863,20 @@ def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
 
         palabras_electronics = ["sensor", "electronica", "hardware", "placa", "microcontrolador"]
         frases_electronics = ["puerto serial", "puerto usb"]
-        if (any(p in orden_limpia_sin_acentos.split() for p in palabras_electronics)
-                or any(f in orden_limpia_sin_acentos for f in frases_electronics)):
+        if (
+            any(p in orden_limpia_sin_acentos.split() for p in palabras_electronics)
+            or any(f in orden_limpia_sin_acentos for f in frases_electronics)
+        ):
             reproducir_sfx("modules", "Electro")
 
-        if any(w in orden_limpia_sin_acentos for w in ["camara", "que ves"]):
+        frases_activar_camara = [
+            "abre la camara", "enciende la camara", "activa la camara",
+            "prende la camara", "mira la camara", "que ves", "analiza lo que ves",
+        ]
+        if any(f in orden_limpia_sin_acentos for f in frases_activar_camara):
             reproducir_sfx("modules", "Cam")
             orden_limpia = "enciende la camara y dime que ves"
+
         es_orden_tecnica = es_intencion_de_comando(orden_limpia)
         respuesta_final = None
 
@@ -824,6 +953,6 @@ def main():
             time.sleep(1)
     except KeyboardInterrupt:
         apagar_sistema()
-        
+
 if __name__ == "__main__":
     main()

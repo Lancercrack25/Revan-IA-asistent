@@ -8,6 +8,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="/styles/dashboard.css">
+    <link rel="stylesheet" href="/styles/info_world.css">
 </head>
 <body>
     <!-- Canvas de Partículas Sci-Fi de fondo -->
@@ -39,21 +40,24 @@
                     <span class="status-txt"></span>
                 </div>
             </div>
-            <nav class="hud-switcher">
-    <button class="nav-btn active" id="btn-tactico" onclick="switchView('tactico')">
-        <i class="fa-solid fa-border-all"></i> VISTA TÁCTICA
-    </button>
-        <button class="nav-btn" onclick="window.location.href='/coder'">
-        <i class="fa-solid fa-code"></i> CODER AGENT
-    </button>
 
-    <button class="nav-btn" onclick="window.location.href='/creative'">
-        <i class="fa-solid fa-paint-brush"></i> CREATIVE AGENT
-    </button>
-    <button class="nav-btn" id="btn-esfera" onclick="switchView('esfera')">
-        <i class="fa-solid fa-globe"></i> NÚCLEO 3D
-    </button>
-</nav>
+            <nav class="hud-switcher">
+                <button class="nav-btn active" id="btn-tactico" onclick="switchView('tactico')">
+                    <i class="fa-solid fa-border-all"></i> VISTA TÁCTICA
+                </button>
+                <button class="nav-btn" onclick="window.location.href='/coder'">
+                    <i class="fa-solid fa-code"></i> CODER AGENT
+                </button>
+                <button class="nav-btn" onclick="window.location.href='/creative'">
+                    <i class="fa-solid fa-paint-brush"></i> CREATIVE AGENT
+                </button>
+                <button class="nav-btn" id="btn-esfera" onclick="switchView('esfera')">
+                    <i class="fa-solid fa-atom"></i> NÚCLEO 3D
+                </button>
+                <button class="nav-btn" id="btn-world" onclick="switchView('world')">
+                    <i class="fa-solid fa-earth-americas"></i> WORLD EXPLORER
+                </button>
+            </nav>
         </header>
 
         <!-- CENTER VIEW AREA -->
@@ -115,8 +119,8 @@
                     </div>
                 </aside>
 
-                <!-- GRID TÁCTICO DE 12 MÓDULOS DE REVAN -->
-              <section class="hud-grid">
+                <!-- GRID TÁCTICO DE MÓDULOS DE REVAN -->
+                <section class="hud-grid">
                     <!-- 1. CÁMARA -->
                     <div id="btn-camera" class="module-card purple-card mod-bg-camara" data-tilt data-tilt-max="6">
                         <div class="card-overlay"></div>
@@ -221,7 +225,7 @@
                             <h3>PRODUCTIVITY</h3>
                         </div>
                         <div class="card-body">
-                            <p>Graficas de rendimiento y análisis de datos.</p>
+                            <p>Gráficas de rendimiento y análisis de datos.</p>
                         </div>
                         <div class="card-foot">
                             <span class="badge"><i class="fa-solid fa-circle"></i> COMPLETO</span>
@@ -256,24 +260,24 @@
                             <p>Ejecución de scripts para la seguridad y monitoreo del programa.</p>
                         </div>
                         <div class="card-foot">
-                            <span class="badge"><i class="fa-solid fa-circle"></i>  DISPONIBLE</span>
+                            <span class="badge"><i class="fa-solid fa-circle"></i> DISPONIBLE</span>
                             <span class="mod-id">SRC // SEGURIDAD</span>
                         </div>
                     </div>
 
-                    <!-- 10. SkillS -->
+                    <!-- 10. SKILLS -->
                     <div id="btn-social" class="module-card magenta-card mod-bg-social" data-tilt data-tilt-max="6">
                         <div class="card-overlay"></div>
                         <div class="card-head">
                             <div class="icon-wrap"><i class="fa-solid fa-share-nodes"></i></div>
-                            <h3>SkillS</h3>
+                            <h3>SKILLS</h3>
                         </div>
                         <div class="card-body">
                             <p>Encargado de las habilidades y competencias de los agentes.</p>
                         </div>
                         <div class="card-foot">
                             <span class="badge"><i class="fa-solid fa-circle"></i> NO DISPONIBLE</span>
-                            <span class="mod-id">SRC // Skills</span>
+                            <span class="mod-id">SRC // SKILLS</span>
                         </div>
                     </div>
 
@@ -309,6 +313,21 @@
                         </div>
                     </div>
 
+                    <!-- 13. WORLD EXPLORER -->
+                    <div id="btn-world-card" class="module-card cyan-card mod-bg-network" onclick="switchView('world')" data-tilt data-tilt-max="6" style="cursor: pointer;">
+                        <div class="card-overlay"></div>
+                        <div class="card-head">
+                            <div class="icon-wrap"><i class="fa-solid fa-earth-americas"></i></div>
+                            <h3>WORLD EXPLORER</h3>
+                        </div>
+                        <div class="card-body">
+                            <p>Globo holográfico 3D, geolocalización global, vistas previas y enlace Google Maps.</p>
+                        </div>
+                        <div class="card-foot">
+                            <span class="badge"><i class="fa-solid fa-circle"></i> ONLINE</span>
+                            <span class="mod-id">SRC // MAPS</span>
+                        </div>
+                    </div>
                 </section>
             </div>
 
@@ -316,6 +335,47 @@
             <div id="view-esfera" class="view-panel">
                 <div class="esfera-wrapper">
                     <iframe id="iframe-esfera" src="/esfera" frameborder="0"></iframe>
+                </div>
+            </div>
+
+            <!-- VISTA WORLD EXPLORER (GLOBO 3D) -->
+            <div id="view-world" class="view-panel">
+                <div class="we-container">
+                    <div class="we-topbar">
+                        <div class="we-badge">
+                            <i class="fa-solid fa-satellite-dish"></i> WORLD EXPLORER // GLOBAL RECON
+                        </div>
+                        <div class="we-search-box">
+                            <input type="text" id="we-search-input" placeholder="Buscar ciudad, monumento o coordenadas..." autocomplete="off">
+                            <button id="we-search-btn" type="button">EXPLORAR</button>
+                        </div>
+                    </div>
+
+                    <div id="we-globe-canvas"></div>
+
+                    <!-- Tarjeta HUD de Vista Previa -->
+                    <div id="we-preview-card" class="we-preview-card">
+                        <div class="we-card-image-wrap">
+                            <img id="we-card-img" src="" alt="Vista previa del destino">
+                            <span id="we-card-coords" class="we-card-coords">0.0000°, 0.0000°</span>
+                            <button id="we-card-close" class="we-card-close" type="button" title="Cerrar vista previa">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+                        <div class="we-card-body">
+                            <h4 id="we-card-title" class="we-card-title">Destino</h4>
+                            <div id="we-card-country" class="we-card-country">Ubicación</div>
+                            <p id="we-card-desc" class="we-card-desc"></p>
+                            <div class="we-card-actions">
+                                <a id="we-btn-maps" class="we-btn-maps" href="#" target="_blank" rel="noopener noreferrer">
+                                    <i class="fa-solid fa-location-dot"></i> ABRIR EN GOOGLE MAPS
+                                </a>
+                                <a id="we-btn-street" class="we-btn-street" href="#" target="_blank" rel="noopener noreferrer" title="Street View">
+                                    <i class="fa-solid fa-street-view"></i> 360°
+                                </a>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </main>
@@ -336,6 +396,8 @@
     <script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/vanilla-tilt/1.8.0/vanilla-tilt.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/motion@11.18.2/dist/motion.js"></script>
+    <script src="https://unpkg.com/globe.gl"></script>
+    <script src="/static/info_world.js"></script>
     <script src="/static/dashboard.js"></script>
 </body>
 </html>
