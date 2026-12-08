@@ -88,7 +88,8 @@ PALABRAS_CLAVE_ACCION = [
     "componente", "pin", "voltaje", "circuito", "gpio", "rendimiento", "productividad", "cpu", "ram", "memoria",
     "reporte", "metricas", "optimiza", "recursos", "sistema", "forma", "revela", "muestrate", "apariencia", "holograma",
     "pausa", "pausar", "reanuda", "reanudar", "siguiente", "anterior", "silencia", "volumen",
-    "nota", "notas", "consulta", "recuerdame",
+    "nota", "notas", "consulta", "recuerdame","mapa", "globo", "mundo", "explora", "explorar", "ubica", "ubicar",
+    "lugar", "lugares", "destino", "destinos", "visitar", "viajar", "coordenadas",
 ]
 
 _PATRON_PALABRAS_ACCION = re.compile(
@@ -915,7 +916,6 @@ def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
         print(f"Error al ejecutar la orden: {e}")
         sincronizar_estado_esfera("ESPERA", "#0077ff")
 
-
 def main():
     global oidos_ia, sistema_activo, titulo
     print("[REVAN]: Inicializando infraestructura base...")
@@ -953,7 +953,6 @@ def main():
             time.sleep(1)
     except KeyboardInterrupt:
         apagar_sistema()
-
 
 if __name__ == "__main__":
     main()
