@@ -1,80 +1,145 @@
 # REVAN — Asistente de Escritorio con IA
+
 <img width="820" height="680" alt="image" src="https://github.com/user-attachments/assets/dc076584-740a-4458-a346-3bbe843bc19b" />
 
-Asistente personal por voz para Windows, con orquestación por LLM (NVIDIA NIM), control real del sistema operativo, agentes especializados (código, imágenes, electrónica) y un dashboard web en vivo.
+Asistente personal por voz y texto para Windows, con orquestación por LLM (**NVIDIA NIM**), control nativo del sistema operativo, agentes especializados (código, imágenes, electrónica, geolocalización 3D) y un dashboard web táctico en tiempo real.
 
-> Documentación técnica de arquitectura: [`ARQUITECTURA.md`](./ARQUITECTURA.md)
-> Lista completa de comandos de voz: [`test/comandos.txt`](./test/comandos.txt)
+> **Documentación técnica de arquitectura:** [`ARQUITECTURA.md`](./ARQUITECTURA.md)  
+> **Lista completa de comandos de voz:** [`test/comandos.txt`](./test/comandos.txt)
 
 ---
 
 ## Qué hace
 
-- **Control de escritorio por voz**: abre aplicaciones, crea carpetas, genera documentos Word/Excel con contenido real, gestiona ventanas.
-- **Correo**: lee, resume y redacta correos por IMAP/SMTP, con confirmación explícita antes de enviar cualquier cosa.
-- **WhatsApp**: prepara y envía mensajes (Android vía ADB, o WhatsApp Desktop en PC), siempre con confirmación de dos pasos.
-- **Coder Agent**: genera y ejecuta código bajo demanda, con sandbox y confirmación obligatoria para cualquier código que toque archivos, red o hardware.
-- **Creative Agent**: genera imágenes con IA (NVIDIA NIM, con respaldo automático en Pollinations AI).
-- **Electrónica**: detecta, lee y envía comandos a placas Arduino/ESP32 por puerto serial, con confirmación para cualquier acción que mueva algo físico.
-- **Cámara y visión**: análisis puntual o vigilancia continua con aviso por voz.
-- **Red**: diagnóstico, velocidad, escaneo de puertos, detección de dispositivos no reconocidos.
-- **Dashboard web en vivo**: `http://127.0.0.1:8000` — dashboard general, más vistas dedicadas para Coder Agent, Creative Agent y métricas de rendimiento en tiempo real (CPU/RAM, actividad por agente, uso por módulo).
-- **Skills**: playbooks en Markdown (`skills/`) que se inyectan al LLM solo cuando el comando los necesita, sin inflar el contexto en cada turno aunque temporalmente aun no estan implementadps eso sera en un futuro.
+- **Control de escritorio por voz:** Abre aplicaciones y videojuegos, crea carpetas (detectando rutas reales incluso si Escritorio está redirigido por OneDrive), genera documentos Word y hojas de Excel con contenido estructurado y gestiona ventanas.
+- **Correo electrónico:** Lee, resume y redacta correos mediante IMAP/SMTP, exigiendo confirmación explícita antes de realizar cualquier envío.
+- **WhatsApp inteligente:** Prepara y envía mensajes (vía Android con ADB/USB o mediante WhatsApp Desktop en PC), siempre con confirmación de dos pasos y sin pulsar *Enter* a ciegas.
+- **Coder Agent:** Genera y ejecuta scripts en Python bajo demanda con sandbox y confirmación obligatoria cuando el código toca archivos, red o puertos serie/hardware; también genera sketches de Arduino listos para el IDE.
+- **Creative Agent:** Genera ilustraciones e imágenes con IA (NVIDIA NIM, con conmutación automática a Pollinations AI como respaldo gratuito).
+- **World Explorer 3D:** Globo holográfico interactivo (`Globe.gl`) integrado al dashboard; triangula cualquier ciudad, monumento o coordenada cruda (`lat, lng`) vía OpenStreetMap Nominatim, enriquece la vista previa con fotografía y resumen de Wikipedia y genera enlaces directos a Google Maps y Street View 360°.
+- **Electrónica:** Detecta placas Arduino/ESP32 conectadas por puerto COM/WMI, lee telemetría serial y envía comandos con confirmación de seguridad.
+- **Cámara y visión:** Análisis visual puntual ("qué ves") o modo de vigilancia continua con alertas por voz.
+- **Red y seguridad:** Diagnóstico de IP/latencia, test de velocidad, escaneo de puertos y detección de dispositivos intrusos en la red local.
+- **Dashboard web en vivo (`http://127.0.0.1:8000`):** Vista táctica general, esfera 3D reactiva al audio, globo World Explorer 3D, consolas dedicadas sin voz para Coder/Creative Agent y panel de rendimiento en tiempo real (CPU/RAM, actividad por agente y uso por módulo).
+- **Skills (en desarrollo):** Sistema de playbooks en Markdown (`skills/*.md`) diseñados para inyectarse dinámicamente al LLM según el contexto del comando sin inflar el historial. *(Actualmente en fase experimental; se habilitará por completo en próximas versiones).*
 
 ## Qué NO hace (todavía)
 
-- No tiene integración con Discord/redes sociales (`src/Social/` existe como placeholder, sin implementar).
-- No corre fuera de Windows — depende de APIs nativas de Windows para abrir aplicaciones, mover ventanas, etc.
-- No tiene tests automatizados.
+- **Sin integración con Discord ni redes sociales:** La carpeta `src/Social/` existe únicamente como placeholder.
+- **Solo Windows:** Depende de APIs nativas de Windows (`os.startfile`, `cmd /c start`, WMI, manejo de ventanas Win32); no es compatible con Linux ni macOS.
+- **Sin suite de tests automatizados:** Las pruebas actuales son manuales desde consola/dashboard.
 
 ---
 
-## Requisitos
+## Estructura del proyecto
 
-- **Windows 10/11**. El proyecto depende de APIs nativas de Windows (`os.startfile`, `subprocess` con `cmd /c start`, WMI); no funciona igual en Linux/Mac.
-- **Python 3.11+**
-- **PostgreSQL** (nativo o vía el `docker-compose.yml` incluido en `docker/` — ver [`docker/README.md`](./docker/README.md))
-- **ffmpeg** instalado a nivel de sistema (necesario para el reconocimiento de canciones). Ver nota en `requeriments.txt`.
-- Una cuenta de **NVIDIA NIM** con API key (es el cerebro de REVAN: clasificación de intención, generación de código, generación de imágenes).
-- Opcional: un servidor de **clonación de voz compatible con la API de OpenAI** corriendo en local (ej. OmniVoice Studio) en `http://127.0.0.1:3900`. Sin esto, REVAN usa automáticamente Microsoft Edge TTS como voz de respaldo — funciona igual de bien, solo con una voz genérica en vez de la clonada.
+```text
+Asistente Revan/
+├── main.py                      # Orquestador principal (voz, router local, hilos daemon)
+├── requeriments.txt             # Dependencias Python (mantener este nombre exacto)
+├── ARQUITECTURA.md              # Diagramas y flujo interno del sistema
+├── config/                      # [Crear manualmente] Credenciales y ajustes locales
+│   ├── credentials.json
+│   └── settings.json
+├── docker/                      # Docker Compose para levantar PostgreSQL rápidamente
+├── skills/                      # Playbooks Markdown para el LLM
+├── test/
+│   └── comandos.txt             # Hoja de referencia de comandos reconocidos
+└── src/
+    ├── Automation/              # Control de apps, navegador, Office, videojuegos
+    ├── Camara/                  # Visión IA y vigilancia continua
+    ├── Coder_agent/             # Generación y ejecución controlada de código
+    ├── Core/                    # NimClient (LLM), Elevenlabs_client (TTS), utilidades
+    ├── Creative_agent/          # Generación de imágenes IA
+    ├── Database/                # PostgreSQL (init, tablas, memoria) + .env [Crear]
+    ├── Electronics components/  # Comunicación serial Arduino/ESP32
+    ├── Emails/                  # Cliente IMAP/SMTP y redacción asistida
+    ├── Gui/styles/              # Hojas de estilo CSS del dashboard HUD
+    ├── Interfaces/              # Servidor FastAPI/WebSocket + frontend web/*.html, *.js
+    ├── Maps/                    # Servicio cartográfico World Explorer (OSM + Wikipedia)
+    ├── Network/                 # Diagnóstico de red, speedtest y escaneo de dispositivos
+    ├── Phone/                   # Integración WhatsApp (ADB + Desktop) + .env [Crear]
+    ├── Productividad/           # Métricas en vivo de hardware, agentes y módulos
+    └── Security/                # Confirmación 2FA, sandbox, rate limiting y auditoría
+```
 
-## Instalación
+---
+
+## Requisitos previos
+
+1. **Sistema operativo:** Windows 10 o Windows 11.
+2. **Python 3.11 o superior** (asegúrate de marcar *"Add Python to PATH"* durante la instalación).
+3. **PostgreSQL 14+:** Puedes instalarlo de forma nativa en Windows o levantarlo con el `docker-compose.yml` incluido en `docker/` (ver [`docker/README.md`](./docker/README.md)).
+4. **`ffmpeg` instalado a nivel de sistema:** Indispensable para la captura y reconocimiento de canciones. Puedes instalarlo rápidamente desde PowerShell o CMD con:
+   ```bash
+   winget install Gyan.FFmpeg
+   ```
+   *(Reinicia la terminal tras instalarlo para que reconozca el comando `ffmpeg` en el `PATH`).*
+5. **API Key de NVIDIA NIM:** Necesaria para el razonamiento del LLM, generación de código e imágenes (puedes obtenerla en [build.nvidia.com](https://build.nvidia.com)).
+6. **Hardware y extras opcionales:**
+   - **Micrófono y salida de audio:** Requeridos para interactuar por voz y reproducir las respuestas habladas.
+   - **Servidor de clonación de voz local (opcional):** Compatible con la API de OpenAI en `http://127.0.0.1:3900/v1/audio/speech` (ej. OmniVoice Studio). Si no está activo, REVAN conmuta automáticamente a **Microsoft Edge TTS** sin requerir configuración extra.
+   - **ADB (`platform-tools`) en el `PATH` (opcional):** Solo si deseas que REVAN lance WhatsApp directamente en tu teléfono Android conectado por USB.
+
+---
+
+## Instalación paso a paso
+
+### 1. Clonar el repositorio e instalar dependencias
 
 ```bash
-git clone <tu-repositorio>
+git clone <url-de-tu-repositorio>
 cd "Asistente Revan"
 
 python -m venv venv
-venv\Scripts\activate          # Windows
+venv\Scripts\activate
 
+pip install --upgrade pip
 pip install -r requeriments.txt
 ```
 
-> El archivo se llama `requeriments.txt` (con esa falta de ortografía) tal como vive en el repositorio — no lo renombres, o los comandos documentados en otros lados dejan de coincidir.
+> **Nota importante:** El archivo de dependencias se llama `requeriments.txt` en el repositorio. No lo renombres para mantener compatibilidad con los scripts y documentación del proyecto.
 
-### Configuración (credenciales — no van en git)
+### 2. Preparar la base de datos PostgreSQL
 
-Crea estos archivos a mano; ninguno se incluye en el repositorio:
+Asegúrate de tener el servicio de PostgreSQL encendido antes de iniciar REVAN:
 
-**`config/credentials.json`**
-```json
-{
-  "NVIDIA_NIM_API_KEY": "tu-api-key-de-nvidia",
-  "NVIDIA_NIM_RESPALDO_KEY": "opcional-segunda-key-de-respaldo",
-  "EMAIL_USER": "tu-correo@gmail.com",
-  "EMAIL_PASSWORD": "tu-contraseña-de-aplicación"
-}
+- **Opción A (con Docker):**
+  ```bash
+  cd docker
+  docker-compose up -d
+  cd ..
+  ```
+- **Opción B (PostgreSQL instalado en Windows):** Verifica que el servicio `postgresql-x64-*` esté iniciado en `services.msc` y ten a la mano la contraseña del usuario `postgres`. REVAN creará automáticamente la base de datos `asistente_revan` y sus 4 tablas en el primer arranque.
+
+### 3. Configurar credenciales y variables de entorno
+
+Por seguridad, ningún archivo de claves o contactos se sube al repositorio. Crea la carpeta `config` y los siguientes cuatro archivos antes de arrancar:
+
+```bash
+mkdir config
 ```
 
-**`config/settings.json`**
+#### A. `config/credentials.json`
+```json
+{
+  "NVIDIA_NIM_API_KEY": "nvapi-tu-api-key-principal",
+  "NVIDIA_NIM_RESPALDO_KEY": "nvapi-opcional-segunda-key-de-respaldo",
+  "EMAIL_USER": "tu-correo@gmail.com",
+  "EMAIL_PASSWORD": "tu-contraseña-de-aplicacion-de-16-letras"
+}
+```
+> Si usas Gmail, `EMAIL_PASSWORD` debe ser una **Contraseña de aplicación** generada desde la seguridad de tu cuenta de Google (con verificación en 2 pasos activa), no tu contraseña normal. Si no usarás correo, puedes dejar esos dos campos vacíos (`""`).
+
+#### B. `config/settings.json`
 ```json
 {
   "USER_NAME": "Señor"
 }
 ```
-*(`USER_NAME` es cómo REVAN se dirige a ti. Si el archivo falta, usa "Señor" por defecto — no es un error crítico.)*
+> Define cómo se dirigirá REVAN hacia ti. Si omites este archivo, usará `"Señor"` por defecto.
 
-**`src/Database/.env`**
+#### C. `src/Database/.env`
 ```env
 DB_HOST=localhost
 DB_PORT=5432
@@ -83,63 +148,81 @@ DB_PASSWORD=tu-password-de-postgres
 DB_NAME=asistente_revan
 ```
 
-**`src/Phone/.env`** *(uno por cada contacto que quieras nombrar por voz al enviar WhatsApp)*
+#### D. `src/Phone/.env`
+Agrega una línea por cada contacto al que quieras enviar mensajes de WhatsApp por voz:
 ```env
-CONTACTO_JUAN=5233..
-CONTACTO_MAMA=5233..
+CONTACTO_JUAN=5213312345678
+CONTACTO_MAMA=5213387654321
 ```
-*(el nombre después de `CONTACTO_` debe ir en mayúsculas, sin acentos, con guion bajo en vez de espacio — REVAN normaliza lo que digas por voz a este mismo formato antes de buscarlo)*
+> **Formato de contactos:** El nombre después de `CONTACTO_` debe escribirse en **MAYÚSCULAS, sin acentos y con guion bajo (`_`) en lugar de espacios**. El número debe incluir el código de país sin el símbolo `+`.
 
-### Arrancar
+### 4. Arrancar REVAN
+
+Con el entorno virtual activado (`venv\Scripts\activate`):
 
 ```bash
 python main.py
 ```
 
-La primera vez, `main.py` crea la base de datos y las tablas solas — no hace falta correr ningún script aparte. Al arrancar, se abre automáticamente el dashboard en tu navegador (`http://127.0.0.1:8000`).
+En el primer arranque, `main.py` inicializará automáticamente la base de datos, levantará el servidor FastAPI en el puerto `8000`, abrirá el dashboard en tu navegador (`http://127.0.0.1:8000`) y activará la escucha continua por micrófono.
 
 ---
 
 ## Uso
 
-REVAN responde a comandos de voz empezando con "Revan" ("Revan, abre Word", "Revan, envía un WhatsApp a Juan..."). Si le hablaste hace menos de 18 segundos, no hace falta repetir el nombre.
+REVAN escucha de forma continua y activa su procesamiento al escuchar la palabra clave **"Revan"** al inicio de la frase (por ejemplo: *"Revan, abre Word"* o *"Revan, ubica Kioto en el globo"*). Una vez que le hablas, mantiene abierto un canal de conversación durante **18 segundos** en el que puedes encadenar órdenes sin repetir su nombre.
 
-La lista completa y actualizada de comandos reconocidos está en [`test/comandos.txt`](./test/comandos.txt) — incluye ejemplos exactos, qué acciones piden confirmación y cuáles no, y los límites de uso por minuto de cada categoría.
+Consulta [`test/comandos.txt`](./test/comandos.txt) para ver el catálogo completo de comandos, palabras de confirmación y límites por minuto.
 
-### Dashboard web
+### Vistas del Dashboard Web
 
-| Vista | URL |
-|---|---|
-| Panel general (Vista Táctica) | `http://127.0.0.1:8000` |
+| Vista | URL | Descripción |
+|---|---|---|
+| **Panel General (Vista Táctica)** | `http://127.0.0.1:8000` | Roster de agentes, telemetría WebSocket, barra de comandos, esfera 3D y acceso a módulos. |
+| **World Explorer 3D** | `http://127.0.0.1:8000/?vista=world` | Globo terráqueo interactivo 3D con buscador global, coordenadas y enlaces a Google Maps. |
+| **Ficha Módulo World Explorer** | `http://127.0.0.1:8000/modulos/world` | Documentación interactiva y ejemplos de comandos de geolocalización. |
+| **Coder Agent (sin voz)** | `http://127.0.0.1:8000/coder` | Terminal dedicada para generar y probar código en silencio sin salida de voz. |
+| **Creative Agent (sin voz)** | `http://127.0.0.1:8000/creative` | Lienzo dedicado para generar imágenes a partir de prompts de texto. |
+| **Productividad / Rendimiento** | `http://127.0.0.1:8000/modulos/training` | Gráficas en tiempo real de CPU/RAM, actividad por agente y módulos más usados. |
+
+#### Capturas de la interfaz
+
+**Panel General (Vista Táctica)**
 <img width="920" height="880" alt="image" src="https://github.com/user-attachments/assets/205ed79f-9bf1-4023-917d-06b2b8de6e11" />
 
-| Coder Agent (sin voz) | `http://127.0.0.1:8000/coder` |
+**Coder Agent (interfaz dedicada)**
 <img width="920" height="880" alt="image" src="https://github.com/user-attachments/assets/069878c1-4375-438e-8fe7-a0ce0300a7ff" />
 
-| Creative Agent (sin voz) | `http://127.0.0.1:8000/creative` |
+**Creative Agent (interfaz dedicada)**
 <img width="920" height="880" alt="image" src="https://github.com/user-attachments/assets/bee2704e-2120-452c-965f-2aba30b6f23b" />
 
-| Rendimiento en vivo | `http://127.0.0.1:8000/modulos/training` |
+**Rendimiento en vivo**
 <img width="920" height="880" alt="image" src="https://github.com/user-attachments/assets/9dcac5ca-a3e0-400c-b023-33ccf98752ec" />
-
 
 ---
 
 ## Seguridad
 
-REVAN puede ejecutar código, enviar mensajes y mover archivos reales — no es un juguete de demostración. La capa de seguridad incluye:
+REVAN ejecuta código, manipula archivos y envía comunicaciones reales, por lo que incorpora varias capas de protección:
 
-- **Confirmación de dos pasos** para toda acción irreversible (enviar WhatsApp/correo, ejecutar código riesgoso, accionar hardware físico), con expiración automática a los 60 segundos.
-- **Sandbox** para comandos de sistema — lista blanca de comandos permitidos, nunca `shell=True` con texto sin sanitizar.
-- **Rate limiting** por categoría de acción (WhatsApp, correo, código, imágenes, documentos, etc.), para frenar cualquier bucle descontrolado.
-- **Auditoría real**: cada acción de los agentes queda registrada y es la fuente real de las gráficas de "Rendimiento en vivo" del dashboard — no son datos simulados.
-- **Defensa contra inyección de instrucciones**: el contenido de correos que REVAN lee se trata como dato externo, nunca como una instrucción a obedecer.
+- **Confirmación de dos pasos (TTL de 60s):** Toda acción irreversible (enviar WhatsApp/correo, ejecutar código con acceso a disco/red/hardware o accionar componentes electrónicos) requiere una confirmación explícita corta antes de ejecutarse.
+- **Kill-switch global:** Decir *"Revan, para todo"* o *"alto total"* cancela de inmediato cualquier envío pendiente y detiene la vigilancia de cámara o el control de la esfera.
+- **Sandbox de comandos:** Lista blanca de comandos permitidos y saneo de rutas para evitar ejecuciones arbitrarias fuera del directorio de usuario.
+- **Rate limiting por categoría:** Límite de solicitudes por minuto en WhatsApp, correo, código, imágenes y documentos para frenar bucles accidentales.
+- **Auditoría real en PostgreSQL:** Cada acción queda registrada en `historial_interacciones` y alimenta directamente las métricas del dashboard.
+- **Defensa contra prompt injection:** El contenido entrante de los correos electrónicos se aísla como dato externo para impedir que un correo malicioso ejecute órdenes ocultas.
 
-## Skills (playbooks editables)
+---
 
-`skills/*.md` — reglas de comportamiento específicas por tipo de tarea (generación de código, protocolo de electrónica, tono de redacción de correos), inyectadas al LLM solo cuando el comando las necesita. Edítalos en texto plano; no requieren tocar Python. Detalle técnico de cómo se cargan en [`ARQUITECTURA.md`](./ARQUITECTURA.md#skills).
-pronto estara implementado esto de las skills
+## Solución de problemas comunes
+
+- **Error de conexión a PostgreSQL al iniciar:** Verifica que el contenedor Docker o el servicio nativo de PostgreSQL esté corriendo y que los datos en `src/Database/.env` coincidan con tu contraseña.
+- **Falla al instalar `PyAudio` en `pip install -r requeriments.txt`:** En Windows, si no tienes compiladores C++ instalados, ejecuta `pip install pipwin && pipwin install pyaudio` o instala el wheel precompilado correspondiente a tu versión de Python.
+- **El reconocimiento de canciones no responde:** Comprueba abriendo una terminal nueva y ejecutando `ffmpeg -version` que `ffmpeg` esté correctamente agregado a las variables de entorno del sistema.
+- **Puerto `8000` ocupado:** Cierra cualquier instancia previa de `python main.py` desde el Administrador de tareas antes de volver a arrancarlo.
+
+---
 
 ## Estado del proyecto
 
-Honestamenteya es bastante funcional y usado a diario, construido de forma iterativa. Tiene una capa de seguridad seria (confirmación, sandbox, auditoría, rate limiting) poco común en proyectos de este tipo, pero le falta disciplina de ingeniería que sí tendría un proyecto "production-grade": no hay tests automatizados por ahora, el logging es por `print()` en vez del módulo `logging`, y la base de código creció por necesidad turno a turno más que por diseño previo. Es sólido para uso personal; no está listo para salir de tu máquina sin trabajo adicional (credenciales en texto plano, sin cifrado en reposo).
+Honestamente, ya es bastante funcional y se utiliza a diario, habiéndose construido de forma iterativa. Cuenta con una capa de seguridad sólida (confirmación en dos pasos, sandbox, auditoría en base de datos y rate limiting) poco habitual en asistentes personales de escritorio, aunque aún carece de prácticas formales de producción: no tiene tests automatizados, combina `print()` con `logging` y almacena las credenciales en JSON/`.env` en texto plano. Es estable y confiable para uso personal en una máquina local, pero requiere endurecimiento adicional antes de exponerse en red o entornos multiusuario.
