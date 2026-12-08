@@ -1,23 +1,36 @@
-import subprocess
 from src.Phone.Android.whats import preparar_envio_android, confirmar_envio_android
-from src.Phone.PC.whats_pc import preparar_envio_pc
+from src.Phone.Android.contacts import cargar_contactos_env
+from src.Phone.PC.whats_pc import preparar_envio_pc, ejecutar_abrir_whatsapp
 from src.Security.confirmation import GestorConfirmacion
 
 _gestor_whatsapp = GestorConfirmacion(ttl_segundos=60)
 
-def _ejecutar_envio(datos_preparacion: dict):
-    if datos_preparacion["canal"] == "android":
+def _ejecutar_envio(datos_preparacion: dict) -> str:
+    if datos_preparacion.get("canal") == "android":
         return confirmar_envio_android(datos_preparacion)
-    subprocess.Popen(["cmd", "/c", "start", "", datos_preparacion["url_app"]], shell=False)
-    return (
-        f"Señor, he desplegado WhatsApp PC con el chat de *{datos_preparacion['contacto_nombre']}* "
-        f"y el borrador listo. Por seguridad, haga clic en Enviar."
-    )
+
+    url_app = datos_preparacion.get("url_app", "")
+    if not url_app:
+        return "No se encontró una URL válida para abrir WhatsApp en PC, Señor."
+
+    try:
+        ejecutar_abrir_whatsapp(url_app)
+        return (
+            f"Señor, he desplegado WhatsApp PC con el chat de *{datos_preparacion['contacto_nombre']}* "
+            f"y el borrador listo. Por seguridad, haga clic en Enviar."
+        )
+    except Exception as e:
+        return f"No pude abrir WhatsApp en PC, Señor: {e}"
 
 def preparar_envio_inteligente(destinatario: str, mensaje: str) -> str:
-    # 1. Intentar canal Android (ADB)
-    datos_preparacion = preparar_envio_android(destinatario, mensaje)
-    # 2. Fallback a PC si no hay ADB disponible
+    contactos_env = cargar_contactos_env()
+    # 1. Intentar canal Android (ADB) con libreta compartida de .env
+    datos_preparacion = preparar_envio_android(
+        destinatario,
+        mensaje,
+        lista_contactos=contactos_env or None,
+    )
+    # 2. Fallback a PC si no hay ADB disponible o falló la preparación en Android
     if not datos_preparacion.get("exito"):
         datos_preparacion = preparar_envio_pc(destinatario, mensaje)
 
