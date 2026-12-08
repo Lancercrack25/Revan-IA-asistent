@@ -2,7 +2,6 @@ import os
 import re
 import urllib.parse
 import unicodedata
-import subprocess
 from dotenv import load_dotenv
 
 _CARPETA_PHONE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -22,6 +21,13 @@ def filtrar_numero(numero_raw: str) -> str:
     return re.sub(r'\D', '', str(numero_raw))
 
 def obtener_numero_contacto(nombre: str) -> str:
+    if not nombre:
+        return ""
+    # Si el usuario dictó/escribió directamente un número telefónico (mínimo 8 dígitos)
+    solo_digitos = filtrar_numero(nombre)
+    if len(solo_digitos) >= 8 and solo_digitos == re.sub(r'[\s\+\-\(\)]', '', nombre.strip()):
+        return solo_digitos
+
     nombre_limpio = quitar_acentos(nombre).upper().strip().replace(" ", "_")
     var_env = f"CONTACTO_{nombre_limpio}"
     numero_raw = os.getenv(var_env)
@@ -53,8 +59,8 @@ def preparar_envio_pc(destinatario: str, mensaje: str) -> dict:
         }
 
 def ejecutar_abrir_whatsapp(url_app: str):
-    """Ejecuta la apertura directa del protocolo en Windows"""
+    """Ejecuta la apertura directa del protocolo en Windows sin truncar en '&'."""
     try:
-        subprocess.Popen(["cmd", "/c", "start", "", url_app], shell=False)
+        os.startfile(url_app)
     except Exception as e:
         print(f"Error al abrir WhatsApp: {e}")

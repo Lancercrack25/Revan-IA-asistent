@@ -17,12 +17,16 @@ from src.Security.confirmation import GestorConfirmacion
 from src.Security.rate_limiter import permitir_accion
 from src.Security.auditoria import registrar_evento, NIVEL_INFO, NIVEL_ADVERTENCIA
 
+_LLAVES_PERMITIDAS = {"CODER_API_KEY", "NVIDIA_NIM_API_KEY", "NVIDIA_API_KEY"}
+_MODELO_POR_DEFECTO = "meta/llama-3.3-70b-instruct"
 
-def _cargar_env_desde_config_json():
-    """Carga variables desde la carpeta 'config' asignando las API Keys."""
+
+def _leer_config_coder() -> dict:
+    """Lee únicamente las claves necesarias desde 'config/*.json' sin volcar secretos a os.environ."""
     base_dir = Path(__file__).resolve().parent.parent.parent
     carpeta_config = base_dir / "config"
-    
+    config = {}
+
     if carpeta_config.exists() and carpeta_config.is_dir():
         for archivo in carpeta_config.glob("*.json"):
             try:
@@ -30,19 +34,54 @@ def _cargar_env_desde_config_json():
                     datos = json.load(f)
                     if isinstance(datos, dict):
                         for clave, valor in datos.items():
-                            if valor and isinstance(valor, str):
-                                os.environ[clave] = valor.strip()
+                            if isinstance(valor, str) and valor.strip():
+                                if clave in _LLAVES_PERMITIDAS or clave in {"CODER_MODEL", "LLM_MODEL"}:
+                                    config[clave] = valor.strip()
             except Exception:
                 pass
-
-
-_cargar_env_desde_config_json()
+    return config
 
 _PATRONES_RIESGO = {
-    "archivos": [r'\bopen\s*\(', r'\bos\.remove\b', r'\bos\.rmdir\b', r'\bshutil\.', r'\bos\.rename\b', r'\bos\.replace\b'],
-    "red": [r'\bsocket\.', r'\brequests\.', r'\burllib\.', r'\bhttp\.client\b', r'\bftplib\b'],
-    "hardware (serial/GPIO)": [r'\bserial\.', r'\bSerial\s*\(', r'\bpyserial\b', r'\bsmbus\b', r'\bRPi\.GPIO\b', r'\bboard\.', r'\bbusio\.'],
-    "subprocesos": [r'\bsubprocess\.', r'\bos\.system\b', r'\bos\.popen\b'],
+    "archivos": [
+        r'\bopen\s*\(',
+        r'\bos\.remove\b',
+        r'\bos\.rmdir\b',
+        r'\bos\.unlink\b',
+        r'\bshutil\.',
+        r'\brmtree\b',
+        r'\bos\.rename\b',
+        r'\bos\.replace\b',
+        r'\bpathlib\b',
+        r'\bPath\s*\(',
+    ],
+    "red": [
+        r'\bsocket\.',
+        r'\brequests\.',
+        r'\burllib\.',
+        r'\bhttp\.client\b',
+        r'\bftplib\b',
+        r'\bsmtplib\b',
+    ],
+    "hardware (serial/GPIO)": [
+        r'\bserial\.',
+        r'\bSerial\s*\(',
+        r'\bpyserial\b',
+        r'\bsmbus\b',
+        r'\bRPi\.GPIO\b',
+        r'\bboard\.',
+        r'\bbusio\.',
+    ],
+    "subprocesos y ejecución dinámica": [
+        r'\bsubprocess\.',
+        r'\bos\.system\b',
+        r'\bos\.popen\b',
+        r'\b__import__\b',
+        r'\bimportlib\b',
+        r'\bexec\s*\(',
+        r'\beval\s*\(',
+        r'\bctypes\b',
+        r'\bwinreg\b',
+    ],
 }
 
 _gestor_confirmacion_codigo = GestorConfirmacion(ttl_segundos=90)
@@ -58,47 +97,62 @@ _SYSTEM_PROMPT_CODER = (
 
 
 def _obtener_api_key() -> str:
-    """Obtiene la API Key configurada para el Coder Agent con respaldo general."""
-    _cargar_env_desde_config_json()
+    """Obtiene la API Key configurada para el Coder Agent sin contaminar os.environ."""
+    cfg = _leer_config_coder()
     return (
         os.getenv("CODER_API_KEY")
+        or cfg.get("CODER_API_KEY")
         or os.getenv("NVIDIA_NIM_API_KEY")
+        or cfg.get("NVIDIA_NIM_API_KEY")
         or os.getenv("NVIDIA_API_KEY")
+        or cfg.get("NVIDIA_API_KEY")
         or ""
     ).strip()
+
+
+def _obtener_modelo(modelo_param: str = None) -> str:
+    """Obtiene el modelo desde settings.json si existe, o usa el valor por defecto."""
+    if modelo_param:
+        return modelo_param
+    cfg = _leer_config_coder()
+    return cfg.get("CODER_MODEL") or cfg.get("LLM_MODEL") or _MODELO_POR_DEFECTO
 
 
 def _limpiar_codigo_generado(texto: str) -> str:
     """Quita envoltorios de markdown si el modelo los incluyó por error."""
     texto = (texto or "").strip()
-    texto = re.sub(r'^```(?:python|cpp|c\+\+|cs|csharp|java|rust|go|javascript|js|html|php|ino)?\s*\n?', '', texto)
+    texto = re.sub(
+        r'^```(?:python|cpp|c\+\+|cs|csharp|java|rust|go|javascript|js|html|php|ino)?\s*\n?',
+        '',
+        texto,
+    )
     texto = re.sub(r'\n?```$', '', texto)
     return texto.strip()
 
 
-def generar_codigo(descripcion_tarea: str, api_key: str = None,
-                   modelo: str = "meta/llama-3.3-70b-instruct") -> str:
-    """Genera código mediante llamada REST limpia usando Llama 3.3 70B Instruct."""
+def generar_codigo(descripcion_tarea: str, api_key: str = None, modelo: str = None) -> str:
+    """Genera código mediante llamada REST limpia."""
     api_key = api_key or _obtener_api_key()
     if not api_key:
         raise ValueError("Falta la 'CODER_API_KEY' o 'NVIDIA_NIM_API_KEY' en la configuración.")
 
+    modelo_final = _obtener_modelo(modelo)
     url = "[https://integrate.api.nvidia.com/v1/chat/completions](https://integrate.api.nvidia.com/v1/chat/completions)"
-    
+
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Content-Type": "application/json",
-        "Accept": "application/json"
+        "Accept": "application/json",
     }
 
     payload = {
-        "model": modelo,
+        "model": modelo_final,
         "messages": [
             {"role": "system", "content": _SYSTEM_PROMPT_CODER},
-            {"role": "user", "content": descripcion_tarea}
+            {"role": "user", "content": descripcion_tarea},
         ],
         "temperature": 0.2,
-        "max_tokens": 2000
+        "max_tokens": 2000,
     }
 
     response = requests.post(url, headers=headers, json=payload, timeout=20)
@@ -110,11 +164,10 @@ def generar_codigo(descripcion_tarea: str, api_key: str = None,
     else:
         raise Exception(f"Error HTTP {response.status_code}: {response.text[:200]}")
 
-
 def detectar_formato(codigo: str):
     """Determina la sintaxis y extensión adecuada para el lenguaje generado."""
     c_str = codigo.lower()
-    
+
     if "void setup()" in c_str and "void loop()" in c_str:
         return "Arduino C++", ".ino"
     elif "using system;" in c_str or "namespace " in c_str or "console.writeline" in c_str:
@@ -131,9 +184,7 @@ def detectar_formato(codigo: str):
         return "JavaScript", ".js"
     elif "<!doctype html>" in c_str or "<html" in c_str:
         return "HTML", ".html"
-    
     return "Python", ".py"
-
 
 def detectar_riesgo(codigo: str):
     """Analiza el código Python buscando operaciones sensibles."""
@@ -144,11 +195,9 @@ def detectar_riesgo(codigo: str):
 
     return (len(categorias_detectadas) > 0), categorias_detectadas
 
-
 def _slug_desde_tarea(descripcion_tarea: str) -> str:
     slug = re.sub(r'[^a-zA-Z0-9]+', '_', descripcion_tarea.strip().lower())
     return slug.strip('_')[:40] or "tarea"
-
 
 def guardar_codigo_generado(codigo: str, descripcion_tarea: str, extension: str) -> str:
     """Guarda copia permanente en Escritorio/Codigos_REVAN."""
@@ -162,9 +211,7 @@ def guardar_codigo_generado(codigo: str, descripcion_tarea: str, extension: str)
 
     with open(ruta_completa, "w", encoding="utf-8") as f:
         f.write(codigo)
-
     return ruta_completa
-
 
 def _ejecutar_y_formatear(codigo: str, ruta_guardado: str) -> str:
     resultado_sandbox = ejecutar_codigo_python(codigo)
@@ -247,9 +294,8 @@ def ejecutar_tarea_codigo(descripcion_tarea: str, api_key: str = None) -> str:
             descripcion=descripcion_para_confirmar,
             callback_confirmar=lambda: _ejecutar_y_formatear(codigo, ruta_guardado),
         )
-    
-    return _ejecutar_y_formatear(codigo, ruta_guardado)
 
+    return _ejecutar_y_formatear(codigo, ruta_guardado)
 
 def procesar_confirmacion_codigo(texto_respuesta: str):
     return _gestor_confirmacion_codigo.procesar_respuesta(texto_respuesta)

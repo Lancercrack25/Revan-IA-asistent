@@ -1,14 +1,3 @@
-"""
-Creative_agent: El módulo creativo y conceptual de REVAN.
-
-Capacidades:
-1. Generación de texto creativo (historias, descripciones, lluvia de ideas).
-2. Generación de imágenes (intentando NVIDIA NIM API de SD3 con Fallback
-     automático a motor de reserva).
-
-Guarda automáticamente las salidas en 'Escritorio/Creatividad_REVAN'.
-"""
-
 import re
 import os
 import time
@@ -21,12 +10,16 @@ from openai import OpenAI, RateLimitError, APIStatusError
 from src.Security.rate_limiter import permitir_accion
 from src.Security.auditoria import registrar_evento, NIVEL_INFO, NIVEL_ADVERTENCIA
 
+_LLAVES_PERMITIDAS = {"CREATIVE_API_KEY", "NVIDIA_NIM_API_KEY", "NVIDIA_API_KEY"}
+_MODELO_POR_DEFECTO = "meta/llama-3.3-70b-instruct"
 
-def _cargar_env_desde_config_json():
-    """Carga variables desde archivos JSON situados en 'config' hacia os.environ."""
+
+def _leer_config_creativa() -> dict:
+    """Lee únicamente las credenciales y modelo necesarios desde 'config/*.json' sin contaminar os.environ."""
     base_dir = Path(__file__).resolve().parent.parent.parent
     carpeta_config = base_dir / "config"
-    
+    config = {}
+
     if carpeta_config.exists() and carpeta_config.is_dir():
         for archivo in carpeta_config.glob("*.json"):
             try:
@@ -34,24 +27,34 @@ def _cargar_env_desde_config_json():
                     datos = json.load(f)
                     if isinstance(datos, dict):
                         for clave, valor in datos.items():
-                            if valor and isinstance(valor, str):
-                                os.environ[clave] = valor.strip()
+                            if isinstance(valor, str) and valor.strip():
+                                if clave in _LLAVES_PERMITIDAS or clave in {"CREATIVE_MODEL", "LLM_MODEL"}:
+                                    config[clave] = valor.strip()
             except Exception:
                 pass
+    return config
 
 
 def _obtener_api_key(api_key: str = None) -> str:
-    _cargar_env_desde_config_json()
+    cfg = _leer_config_creativa()
     return (
         api_key
         or os.getenv("CREATIVE_API_KEY")
+        or cfg.get("CREATIVE_API_KEY")
         or os.getenv("NVIDIA_NIM_API_KEY")
+        or cfg.get("NVIDIA_NIM_API_KEY")
         or os.getenv("NVIDIA_API_KEY")
+        or cfg.get("NVIDIA_API_KEY")
         or ""
     ).strip()
 
 
-_cargar_env_desde_config_json()
+def _obtener_modelo(modelo_param: str = None) -> str:
+    if modelo_param:
+        return modelo_param
+    cfg = _leer_config_creativa()
+    return cfg.get("CREATIVE_MODEL") or cfg.get("LLM_MODEL") or _MODELO_POR_DEFECTO
+
 
 _SYSTEM_PROMPT_CREATIVE = (
     "Eres el módulo creativo de REVAN. Genera ideas, historias, conceptos "
@@ -62,12 +65,13 @@ _SYSTEM_PROMPT_CREATIVE = (
 
 
 def generar_contenido_creativo(descripcion_tarea: str, api_key: str = None,
-                               modelo: str = "meta/llama-3.3-70b-instruct") -> str:
+                               modelo: str = None) -> str:
     """Genera texto creativo consumiendo el mínimo de tokens."""
     api_key = _obtener_api_key(api_key)
     if not api_key:
         raise ValueError("Falta la API key de NVIDIA NIM en la configuración.")
 
+    modelo_final = _obtener_modelo(modelo)
     client = OpenAI(
         base_url="https://integrate.api.nvidia.com/v1",
         api_key=api_key,
@@ -75,7 +79,7 @@ def generar_contenido_creativo(descripcion_tarea: str, api_key: str = None,
     )
 
     respuesta = client.chat.completions.create(
-        model=modelo,
+        model=modelo_final,
         messages=[
             {"role": "system", "content": _SYSTEM_PROMPT_CREATIVE},
             {"role": "user", "content": descripcion_tarea},
@@ -95,7 +99,7 @@ def _generar_imagen_nvidia(prompt_imagen: str, api_key: str) -> str:
         "Accept": "application/json",
         "Content-Type": "application/json"
     }
-    
+
     payload = {
         "prompt": prompt_imagen,
         "mode": "text-to-image",
@@ -105,10 +109,12 @@ def _generar_imagen_nvidia(prompt_imagen: str, api_key: str) -> str:
     }
 
     response = requests.post(url, headers=headers, json=payload, timeout=15)
-    
+
     if response.status_code == 200:
         datos = response.json()
-        image_b64 = datos.get("image") or (datos.get("artifacts", [{}])[0].get("base64") if datos.get("artifacts") else None)
+        image_b64 = datos.get("image") or (
+            datos.get("artifacts", [{}])[0].get("base64") if datos.get("artifacts") else None
+        )
         if image_b64:
             return image_b64
 
@@ -118,8 +124,11 @@ def _generar_imagen_nvidia(prompt_imagen: str, api_key: str) -> str:
 def _generar_imagen_fallback(prompt_imagen: str) -> bytes:
     """Motor de respaldo cuando la API de NVIDIA no tiene activa la función."""
     prompt_encoded = requests.utils.quote(prompt_imagen)
-    url_fallback = f"https://image.pollinations.ai/prompt/{prompt_encoded}?width=1024&height=1024&nologo=true&seed={int(time.time())}"
-    
+    url_fallback = (
+        f"https://image.pollinations.ai/prompt/{prompt_encoded}"
+        f"?width=1024&height=1024&nologo=true&seed={int(time.time())}"
+    )
+
     resp = requests.get(url_fallback, timeout=15)
     if resp.status_code == 200 and len(resp.content) > 1000:
         return resp.content
@@ -131,7 +140,7 @@ def generar_imagen(prompt_imagen: str, api_key: str = None) -> str:
         return "Señor, alcancé el límite de generación creativa en el último minuto."
 
     api_key = _obtener_api_key(api_key)
-    
+
     prompt_limpio = re.sub(
         r'^(revan\s+)?(crea|genera|dibuja)\s+(una\s+imagen\s+(de|sobre)|un\s+dibujo\s+(de|sobre)|imagen\s+(de|sobre))\s*',
         '',
@@ -175,13 +184,18 @@ def generar_imagen(prompt_imagen: str, api_key: str = None) -> str:
     # Guardar en disco
     try:
         ruta_guardado = guardar_bytes_imagen(contenido_bytes, prompt_limpio)
+        nombre_archivo = os.path.basename(ruta_guardado)
         registrar_evento(
             modulo="creative_agent",
             accion="generar_imagen",
             resultado=f"Imagen generada con {metodo_usado} para '{prompt_limpio[:40]}'",
             nivel=NIVEL_INFO,
         )
-        return f"Señor, la imagen de '{prompt_limpio}' fue sintetizada con éxito [{metodo_usado}] y guardada en su escritorio dentro de Creatividad_REVAN."
+        return (
+            f"Señor, la imagen de '{prompt_limpio}' fue sintetizada con éxito [{metodo_usado}] "
+            f"y guardada en su escritorio dentro de Creatividad_REVAN ({nombre_archivo}).\n"
+            f"Vista previa: /creatividad/{nombre_archivo}"
+        )
     except Exception as e:
         return f"La imagen se generó pero hubo un error al guardar en disco: {e}"
 
@@ -245,6 +259,7 @@ def ejecutar_tarea_creativa(descripcion_tarea: str, api_key: str = None) -> str:
         pass
     return contenido
 
+
 def generar_avatar_verdadera_forma(estilo: str = "", api_key: str = None) -> str:
     """Genera el holograma de la verdadera forma de REVAN estilo Ultron Prime en /static."""
     api_key = _obtener_api_key(api_key)
@@ -277,3 +292,5 @@ def generar_avatar_verdadera_forma(estilo: str = "", api_key: str = None) -> str
 
     with open(ruta_avatar, "wb") as f:
         f.write(contenido_bytes)
+
+    return f"/static/revan_true_form.png?v={int(time.time())}"
