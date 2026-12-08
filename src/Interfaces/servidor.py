@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse
+from pydantic import BaseModel
 
 conexiones_activas: set[WebSocket] = set()
 loop_real_servidor = None
@@ -17,6 +18,7 @@ ORIGENES_PERMITIDOS = {
     "http://127.0.0.1:8000",
     "http://localhost:8000",
 }
+
 
 def _resolver_carpeta_creatividad() -> str:
     """Obtiene la ruta real de Escritorio/Creatividad_REVAN para servirla de forma estática."""
@@ -37,7 +39,9 @@ async def lifespan(app_fastapi: FastAPI):
     print("[Servidor Web]: Event Loop de FastAPI vinculado con éxito.")
     yield
 
+
 app = FastAPI(lifespan=lifespan)
+
 # Mapeo Absoluto Adaptado al Árbol de Trabajo Real
 CARPETA_INTERFACES = os.path.dirname(os.path.abspath(__file__))
 CARPETA_WEB = os.path.join(CARPETA_INTERFACES, "web")
@@ -58,6 +62,7 @@ if os.path.exists(CARPETA_SOUNDS):
 if os.path.exists(CARPETA_CREATIVIDAD):
     app.mount("/creatividad", StaticFiles(directory=CARPETA_CREATIVIDAD), name="creatividad")
 
+
 # --- FUNCIÓN AUXILIAR PARA SERVIR HTMLs ---
 def servir_html_modulo(nombre_archivo: str):
     """Carga y retorna un archivo HTML existente en la carpeta web."""
@@ -69,6 +74,12 @@ def servir_html_modulo(nombre_archivo: str):
         content=f"<h1>Error: {nombre_archivo} no encontrado en src/Interfaces/web</h1>",
         status_code=404,
     )
+
+
+class SolicitudDestinoMundo(BaseModel):
+    lugar: str
+    pais_o_zona: str = ""
+    motivo: str = ""
 
 
 # --- RUTAS PRINCIPALES DE NAVEGACIÓN ---
@@ -104,55 +115,81 @@ async def obtener_creative_interface():
 
 # --- RUTAS DE INFORMACIÓN DE MÓDULOS ---
 @app.get("/modulos/camera")
-async def info_camera(): return servir_html_modulo("info_camara.html")
+async def info_camera():
+    return servir_html_modulo("info_camara.html")
 
 
 @app.get("/modulos/databases")
-async def info_databases(): return servir_html_modulo("info_databases.html")
+async def info_databases():
+    return servir_html_modulo("info_databases.html")
 
 
 @app.get("/modulos/mails")
-async def info_mails(): return servir_html_modulo("info_mails.html")
+async def info_mails():
+    return servir_html_modulo("info_mails.html")
 
 
 @app.get("/modulos/network")
-async def info_network(): return servir_html_modulo("info_network.html")
+async def info_network():
+    return servir_html_modulo("info_network.html")
 
 
 @app.get("/modulos/phone")
-async def info_phone(): return servir_html_modulo("info_phone.html")
+async def info_phone():
+    return servir_html_modulo("info_phone.html")
 
 
 @app.get("/modulos/sounds")
-async def info_sounds(): return servir_html_modulo("info_sounds.html")
+async def info_sounds():
+    return servir_html_modulo("info_sounds.html")
 
 
 @app.get("/modulos/training")
-async def info_training(): return servir_html_modulo("info_training.html")
+async def info_training():
+    return servir_html_modulo("info_training.html")
 
 
 @app.get("/modulos/automation")
-async def info_automation(): return servir_html_modulo("info_automation.html")
+async def info_automation():
+    return servir_html_modulo("info_automation.html")
 
 
 @app.get("/modulos/security")
-async def info_security(): return servir_html_modulo("info_security.html")
+async def info_security():
+    return servir_html_modulo("info_security.html")
 
 
 @app.get("/modulos/social")
-async def info_social(): return servir_html_modulo("info_social.html")
+async def info_social():
+    return servir_html_modulo("info_social.html")
 
 
 @app.get("/modulos/inspector")
-async def info_inspector(): return servir_html_modulo("info_inspector.html")
+async def info_inspector():
+    return servir_html_modulo("info_inspector.html")
 
 
 @app.get("/modulos/electronics")
-async def info_electronics(): return servir_html_modulo("info_electronics.html")
+async def info_electronics():
+    return servir_html_modulo("info_electronics.html")
 
 
 @app.get("/modulos/world")
-async def info_world(): return servir_html_modulo("info_world.html")
+async def info_world():
+    return servir_html_modulo("info_world.html")
+
+
+@app.post("/api/world-explorer/buscar")
+async def api_buscar_destino_mundo(body: SolicitudDestinoMundo):
+    from src.Maps.explorer_service import buscar_y_preparar_destino
+    resultado = buscar_y_preparar_destino(
+        lugar=body.lugar,
+        motivo=body.motivo,
+        pais_o_zona=body.pais_o_zona,
+    )
+    if resultado.get("ok"):
+        transmitir_destino_mundo_desde_hilo_externo(resultado["payload"])
+    return resultado
 
 
 # --- REGISTRO DE MANEJADORES ---
@@ -322,7 +359,21 @@ async def mostrar_destino_mundo(datos: dict):
     """Envía las coordenadas y vista previa del módulo World Explorer al dashboard."""
     if not conexiones_activas:
         return
-    paquete = json.dumps({"tipo": "world_explorer_preview", **datos})
+    paquete = json.dumps({"tipo": "world_explorer_preview", "destino": datos, **datos})
+    for ws in list(conexiones_activas):
+        try:
+            await ws.send_text(paquete)
+        except Exception:
+            conexiones_activas.discard(ws)
+
+
+async def cambiar_verdadera_forma_esfera(activar: bool, imagen_url: str = "/static/revan_true_form.png"):
+    if not conexiones_activas:
+        return
+    paquete = json.dumps({
+        "tipo": "revelar_forma" if activar else "ocultar_forma",
+        "imagen_url": imagen_url,
+    })
     for ws in list(conexiones_activas):
         try:
             await ws.send_text(paquete)
@@ -373,25 +424,12 @@ def transmitir_destino_mundo_desde_hilo_externo(datos: dict):
         asyncio.run_coroutine_threadsafe(mostrar_destino_mundo(datos), loop_real_servidor)
 
 
-def iniciar_servidor_ui():
-    config = uvicorn.Config(app=app, host="127.0.0.1", port=8000, log_level="warning")
-    return uvicorn.Server(config)
-
-
-async def cambiar_verdadera_forma_esfera(activar: bool, imagen_url: str = "/static/revan_true_form.png"):
-    if not conexiones_activas:
-        return
-    paquete = json.dumps({
-        "tipo": "revelar_forma" if activar else "ocultar_forma",
-        "imagen_url": imagen_url
-    })
-    for ws in list(conexiones_activas):
-        try:
-            await ws.send_text(paquete)
-        except Exception:
-            conexiones_activas.discard(ws)
-
 def transmitir_verdadera_forma_desde_hilo_externo(activar: bool = True, imagen_url: str = "/static/revan_true_form.png"):
     global loop_real_servidor
     if loop_real_servidor and loop_real_servidor.is_running():
         asyncio.run_coroutine_threadsafe(cambiar_verdadera_forma_esfera(activar, imagen_url), loop_real_servidor)
+
+
+def iniciar_servidor_ui():
+    config = uvicorn.Config(app=app, host="127.0.0.1", port=8000, log_level="warning")
+    return uvicorn.Server(config)
