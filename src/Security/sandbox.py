@@ -1,27 +1,5 @@
-"""
-Sandbox de ejecución para código/comandos generados por IA — pensado
-específicamente para cuando implementes Coder_agent.
-
-Esto NO es un sandbox de nivel-contenedor (para eso se necesitaría Docker
-o una VM); es la línea base mínima antes de dejar que un LLM ejecute algo
-en tu equipo:
-
-  - Nunca usa shell=True. Todo se ejecuta con subprocess y listas de
-    argumentos, nunca con un string interpolado.
-  - Timeout obligatorio en toda ejecución: nada de procesos colgados ni
-    loops infinitos generados por el modelo.
-  - El código Python se corre como SUBPROCESO independiente, nunca con
-    exec()/eval() dentro del proceso de REVAN — así un error o algo
-    malicioso en el código generado no puede tocar la memoria ni el
-    estado del asistente principal.
-  - El script vive en un directorio temporal exclusivo que se borra al
-    terminar, para no dejar residuos ni permitir que el código toque el
-    resto del sistema de archivos por accidente.
-  - Cualquier argumento externo pasa por el validador de
-    src/Security/sanitizador.py antes de construir el comando.
-"""
-
 import os
+import sys
 import subprocess
 import tempfile
 import shutil
@@ -34,6 +12,33 @@ LIMITE_SALIDA_CARACTERES = 4000
 COMANDOS_PERMITIDOS = {
     "git", "python", "python3", "pip", "pip3", "node", "npm", "npx",
 }
+
+_VARIABLES_ENTORNO_SEGURAS = (
+    "PATH",
+    "SYSTEMROOT",
+    "WINDIR",
+    "COMSPEC",
+    "PATHEXT",
+    "TEMP",
+    "TMP",
+    "LANG",
+    "LC_ALL",
+)
+
+
+def _crear_entorno_seguro(directorio_trabajo: str = "") -> dict:
+    """Construye un entorno mínimo sin secretos (API keys, contraseñas o tokens)."""
+    env_limpio = {
+        clave: os.environ[clave]
+        for clave in _VARIABLES_ENTORNO_SEGURAS
+        if clave in os.environ
+    }
+    env_limpio["PYTHONIOENCODING"] = "utf-8"
+    env_limpio["PYTHONDONTWRITEBYTECODE"] = "1"
+    if directorio_trabajo:
+        env_limpio["HOME"] = directorio_trabajo
+        env_limpio["USERPROFILE"] = directorio_trabajo
+    return env_limpio
 
 
 class ResultadoSandbox:
@@ -55,18 +60,20 @@ def ejecutar_codigo_python(codigo: str, timeout_segundos: int = TIMEOUT_SEGUNDOS
 
     directorio_temporal = tempfile.mkdtemp(prefix="revan_sandbox_")
     ruta_script = os.path.join(directorio_temporal, f"script_{uuid.uuid4().hex[:8]}.py")
+    env_aislado = _crear_entorno_seguro(directorio_temporal)
 
     try:
         with open(ruta_script, "w", encoding="utf-8") as f:
             f.write(codigo)
 
         proceso = subprocess.run(
-            ["python", ruta_script],
+            [sys.executable, ruta_script],
             cwd=directorio_temporal,
             capture_output=True,
             text=True,
             timeout=timeout_segundos,
             shell=False,
+            env=env_aislado,
         )
 
         resultado = ResultadoSandbox(
@@ -113,15 +120,10 @@ def ejecutar_comando_sistema(comando: list, timeout_segundos: int = TIMEOUT_SEGU
     Ejecuta un comando de sistema como LISTA de argumentos — nunca como
     string con shell=True. Cada argumento pasa por el validador de
     sanitizador.py antes de construir el comando.
-
-    Uso correcto:
-        ejecutar_comando_sistema(["git", "status"])
-
-    Esto NO acepta strings tipo "git status && rm -rf /" — ni siquiera
-    llega a intentar ejecutarlo, se rechaza en la validación de tipo.
     """
     if not isinstance(comando, list) or not comando:
         return ResultadoSandbox(False, "", "El comando debe ser una lista de argumentos, no un string.", -1)
+
     ejecutable = os.path.basename(str(comando[0])).lower()
     ejecutable_sin_extension = ejecutable.rsplit(".", 1)[0] if "." in ejecutable else ejecutable
 
@@ -146,6 +148,12 @@ def ejecutar_comando_sistema(comando: list, timeout_segundos: int = TIMEOUT_SEGU
     except EntradaNoSeguraError as e:
         return ResultadoSandbox(False, "", str(e), -1)
 
+    # Si piden python/python3, usar el mismo intérprete del entorno virtual actual
+    if ejecutable_sin_extension in {"python", "python3"}:
+        comando_validado[0] = sys.executable
+
+    env_aislado = _crear_entorno_seguro()
+
     try:
         proceso = subprocess.run(
             comando_validado,
@@ -153,6 +161,7 @@ def ejecutar_comando_sistema(comando: list, timeout_segundos: int = TIMEOUT_SEGU
             text=True,
             timeout=timeout_segundos,
             shell=False,
+            env=env_aislado,
         )
         resultado = ResultadoSandbox(
             exito=(proceso.returncode == 0),
