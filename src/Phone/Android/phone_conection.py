@@ -2,11 +2,9 @@
 import subprocess
 import shutil
 
-
 def adb_disponible() -> bool:
     """Verifica que el comando 'adb' esté instalado y en el PATH del sistema."""
     return shutil.which("adb") is not None
-
 
 def ejecutar_adb(*args, timeout: int = 10) -> tuple[bool, str]:
     """
@@ -32,7 +30,6 @@ def ejecutar_adb(*args, timeout: int = 10) -> tuple[bool, str]:
     except Exception as e:
         return False, str(e)
 
-
 def dispositivo_conectado() -> bool:
     """Verifica que haya al menos un dispositivo Android conectado y autorizado."""
     exito, salida = ejecutar_adb("devices")
@@ -44,7 +41,6 @@ def dispositivo_conectado() -> bool:
         if linea.strip().endswith("device"):
             return True
     return False
-
 
 def estado_conexion() -> str:
     """Devuelve un diagnóstico en texto del estado de la conexión ADB."""
