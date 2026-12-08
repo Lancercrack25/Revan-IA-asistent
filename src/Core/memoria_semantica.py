@@ -58,11 +58,6 @@ def _similitud_coseno(vec_a: list, vec_b: list) -> float:
 
 
 def guardar_intercambio(rol: str, contenido: str) -> bool:
-    """
-    Guarda un mensaje (de usuario o de REVAN) en la memoria semántica,
-    junto con su embedding, para poder buscarlo después por significado.
-    rol: "usuario" o "revan" (libre, es solo una etiqueta).
-    """
     embedding = _generar_embedding(contenido, input_type="passage")
     if embedding is None:
         return False

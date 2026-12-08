@@ -20,7 +20,9 @@ class GeminiClient:
         # Conexión directa a los servidores de NVIDIA NIM mediante el cliente de OpenAI
         self.client = OpenAI(
             base_url="https://integrate.api.nvidia.com/v1",
-            api_key=api_key
+            api_key=api_key,
+            timeout=25.0,      # evita que una llamada colgada deje a Revan sin responder
+            max_retries=2      # reintenta solo 429/5xx/timeouts con espera creciente
         )
         
         self.titulo = ajustes.get("USER_NAME", "Maestro") if ajustes else "Maestro"
@@ -38,25 +40,27 @@ class GeminiClient:
         ]
 
     def generar_respuesta(self, orden: str) -> str:
+        # El mensaje del usuario NO se guarda aún: si la llamada falla, el historial
+        # quedaría con dos turnos "user" seguidos y los siguientes intentos también fallarían.
+        mensajes = self.historial + [{"role": "user", "content": orden}]
         try:
-            self.historial.append({"role": "user", "content": orden})
-
-            # Llamada al modelo Llama 3.1 8B Instruct de Meta en NVIDIA NIM
             response = self.client.chat.completions.create(
                 model="nvidia/nemotron-3.5-bolt-e4b",
-                messages=self.historial,
+                messages=mensajes,
                 temperature=0.6,
-                max_tokens=150
+                max_tokens=300   # margen por si el modelo emite una traza de razonamiento
             )
 
-            respuesta_texto = response.choices[0].message.content.strip()
+            respuesta_texto = (response.choices[0].message.content or "").strip()
+            if not respuesta_texto:
+                raise ValueError("el modelo devolvió una respuesta vacía")
 
+            # Solo si salió bien se registra el turno completo
+            self.historial.append({"role": "user", "content": orden})
             self.historial.append({"role": "assistant", "content": respuesta_texto})
-
             # Mantenemos la memoria corta para respuestas ultrarrápidas
             if len(self.historial) > 10:
                 self.historial = [self.historial[0]] + self.historial[-8:]
-
             return respuesta_texto
 
         except Exception as e:

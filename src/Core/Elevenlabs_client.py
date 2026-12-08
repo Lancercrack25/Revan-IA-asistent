@@ -16,7 +16,6 @@ try:
 except ImportError:
     HAS_PYTTSX3 = False
 
-
 class ElevenLabsClient:
     def __init__(self):
         self.voz_principal = "es-MX-JorgeNeural"

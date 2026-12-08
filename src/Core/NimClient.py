@@ -536,7 +536,7 @@ HERRAMIENTAS = [
 
 
 class NimClient:
-    def __init__(self, api_key: str = None, modelo: str = "meta/llama-3.3-70b-instruct"):
+    def __init__(self, api_key: str = None, modelo: str = "nvidia/nemotron-3.5-bolt-e4b"):
         print("[NimClient] VERSIÓN: agentic-loop-v3 (ReAct Multi-Paso + Multimedia + True Form)")
         self.api_key = (
             api_key
@@ -972,3 +972,6 @@ class NimClient:
             logger.error(f"Error en NimClient.procesar_orden: {e}")
             transmitir_desde_hilo_externo("ESPERA", "#0077ff")
             return f"Mis disculpas, Señor. Hubo un inconveniente en mi núcleo de procesamiento: {e}"
+
+    def generar_respuesta(self, orden_usuario: str, max_iteraciones: int = 4) -> str:
+        return self.procesar_orden(orden_usuario)
