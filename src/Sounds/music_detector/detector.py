@@ -1,94 +1,44 @@
 import os
+import ctypes
 import asyncio
 import urllib.parse
 import webbrowser
+import numpy as np
+import soundcard as sc
 import sounddevice as sd
 from scipy.io.wavfile import write
 from shazamio import Shazam
 
 TEMP_WAV = os.path.join(os.path.dirname(__file__), "temp_escucha.wav")
 
-def obtener_dispositivo_loopback():
-    """Busca el dispositivo de salida predeterminado en WASAPI para audio interno."""
-    try:
-        hostapis = sd.query_hostapis()
-        wasapi_idx = None
-        for i, api in enumerate(hostapis):
-            if "WASAPI" in api["name"].upper():
-                wasapi_idx = i
-                break
-        
-        if wasapi_idx is not None:
-            dev_out_id = sd.default.device[1]
-            dev_info = sd.query_devices(dev_out_id)
-            
-            if dev_info["hostapi"] == wasapi_idx:
-                return dev_out_id
-            
-            for i, dev in enumerate(sd.query_devices()):
-                if dev["hostapi"] == wasapi_idx and dev["max_output_channels"] > 0:
-                    return i
-    except Exception as e:
-        print(f"[Music Detector Warning]: Error buscando loopback WASAPI: {e}")
-    return None
-
-def capturar_audio_sistema(segundos: int = 6) -> str:
+def capturar_audio_sistema(segundos: int = 8) -> str:
     """
-    Estrategia de Captura Dual:
-    1. Graba audio interno (WASAPI Loopback)
-    2. Si falla, hace fallback automático al Micrófono Ambiental (Mono, 1 Canal)
+    1. Graba lo que suena en la PC (loopback del altavoz predeterminado).
+    2. Si no hay sonido o falla, usa el micrófono.
     """
     print(f"[Music Detector]: Iniciando escucha ({segundos}s)...")
-    
-    dispositivo_loopback = obtener_dispositivo_loopback()
-    grabacion = None
+    if os.name == "nt":
+        ctypes.windll.ole32.CoInitialize(None)  # necesario si se llama desde otro hilo
+
     samplerate = 44100
-    fuente_usada = "Desconocida"
+    grabacion = None
+    try:
+        altavoz = sc.default_speaker()
+        loopback = sc.get_microphone(id=str(altavoz.name), include_loopback=True)
+        with loopback.recorder(samplerate=samplerate) as grabador:
+            datos = grabador.record(numframes=segundos * samplerate)
+        if np.abs(datos).max() > 0.01:
+            grabacion = (np.clip(datos, -1, 1) * 32767).astype(np.int16)
+            print(f"[Music Detector]: Capturado audio interno de '{altavoz.name}'.")
+        else:
+            print("[Music Detector]: El audio interno está en silencio. Probando micrófono...")
+    except Exception as e:
+        print(f"[Music Detector Warning]: Loopback no disponible ({e}). Probando micrófono...")
 
-    # --- INTENTO 1: Audio Interno (Loopback) ---
-    if dispositivo_loopback is not None:
-        try:
-            info_dev = sd.query_devices(dispositivo_loopback)
-            samplerate = int(info_dev.get("default_samplerate", 44100))
-        except Exception:
-            pass
-
-        try:
-            wasapi_settings = sd.WasapiSettings()
-            wasapi_settings.loopback = True
-
-            grabacion = sd.rec(
-                int(segundos * samplerate),
-                samplerate=samplerate,
-                channels=2,
-                dtype='int16',
-                device=dispositivo_loopback,
-                extra_settings=wasapi_settings
-            )
-            sd.wait()
-            fuente_usada = "Audio Interno (WASAPI Loopback)"
-            print(f"[Music Detector]: Captura exitosa usando {fuente_usada}.")
-        except Exception as err_loopback:
-            print(f"[Music Detector Warning]: Loopback no disponible ({err_loopback}). Activando fallback a micrófono...")
-            grabacion = None
-
-    # --- INTENTO 2: Fallback a Micrófono Ambiental (1 Canal / Mono) ---
     if grabacion is None:
-        try:
-            samplerate = 44100
-            print("[Music Detector]: Escuchando a través del Micrófono Ambiental...")
-            grabacion = sd.rec(
-                int(segundos * samplerate),
-                samplerate=samplerate,
-                channels=1,  # 1 Canal evita el error PaErrorCode -9998 en micrófonos mono
-                dtype='int16'
-            )
-            sd.wait()
-            fuente_usada = "Micrófono Ambiental"
-            print(f"[Music Detector]: Captura exitosa usando {fuente_usada}.")
-        except Exception as err_mic:
-            print(f"[Music Detector Error]: Error crítico. No se pudo grabar audio en ningún modo: {err_mic}")
-            raise err_mic
+        grabacion = sd.rec(segundos * samplerate, samplerate=samplerate, channels=1, dtype="int16")
+        sd.wait()
+        print("[Music Detector]: Capturado con el micrófono.")
 
     write(TEMP_WAV, samplerate, grabacion)
     return TEMP_WAV
@@ -99,7 +49,7 @@ async def _reconocer_async(ruta_wav: str):
 
 def identificar_y_abrir_cancion() -> str:
     try:
-        archivo = capturar_audio_sistema(segundos=6)
+        archivo = capturar_audio_sistema(segundos=8)
 
         # Manejo asíncrono para Shazamio
         try:
