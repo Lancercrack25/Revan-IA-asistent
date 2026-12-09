@@ -30,13 +30,14 @@ from src.Automation.System_commands import (
     buscar_en_navegador_sistema,
     reproducir_video_brave,
     lanzar_aplicacion_usuario,
-    lanzar_videojuego,
     desplegar_monitores_windows,
     ejecutar_aplicacion_office,
     crear_y_abrir_documento_word,
     crear_y_abrir_hoja_excel,
     controlar_multimedia,
 )
+from src.Automation.games_actions import lanzar_videojuego
+from src.Core.memoria_semantica import guardar_intercambio, buscar_memoria_semantica
 from src.Automation.work_apps_actions import (
     abrir_teams,
     abrir_outlook,
@@ -612,7 +613,6 @@ class NimClient:
             api_key
             or os.getenv("NVIDIA_NIM_API_KEY")
             or os.getenv("NVIDIA_API_KEY")
-            or os.getenv("GEMINI_API_KEY")
             or ""
         ).strip()
         if not self.api_key:
@@ -762,6 +762,30 @@ class NimClient:
         "recomendar_lugar_mundo": "investigacion",
     }
 
+    # Estos módulos ya aplican su propio límite (evita contarlo dos veces)
+    _CON_LIMITE_PROPIO = {"generar_y_ejecutar_codigo", "leer_sensor_serial", "enviar_comando_electronico"}
+
+    def _recuerdos_para(self, texto: str) -> str:
+        """Busca mensajes pasados parecidos. Si algo falla, REVAN sigue sin memoria."""
+        try:
+            recuerdos = buscar_memoria_semantica(texto, top_k=3)
+        except Exception as e:
+            logger.warning(f"Memoria semántica no disponible: {e}")
+            return ""
+        if not recuerdos:
+            return ""
+        lineas = "\n".join(f"- ({r['fecha']:%d/%m/%Y}) {r['contenido']}" for r in recuerdos)
+        return envolver_contenido_externo(
+            "Cosas que el usuario dijo antes (úsalas solo si ayudan):\n" + lineas,
+            fuente="memoria_semantica",
+        )
+
+    def _recordar(self, texto: str) -> None:
+        """Guarda SOLO lo que dice el usuario, en segundo plano."""
+        if len(texto.split()) < 4:
+            return
+        threading.Thread(target=guardar_intercambio, args=("user", texto), daemon=True).start()
+
     @staticmethod
     def _normalizar_argumentos_llm(argumentos: dict) -> dict:
         return {
@@ -772,7 +796,7 @@ class NimClient:
     def _ejecutar_herramienta(self, nombre: str, argumentos: dict) -> str:
         argumentos = self._normalizar_argumentos_llm(argumentos)
         categoria = self._CATEGORIA_RATE_LIMIT.get(nombre, "default")
-        if not permitir_accion(categoria):
+        if nombre not in self._CON_LIMITE_PROPIO and not permitir_accion(categoria):
             return (
                 f"Señor, alcancé el límite de acciones de tipo '{categoria}' en el último "
                 f"minuto. Espere un momento antes de volver a intentarlo."
@@ -1052,6 +1076,8 @@ class NimClient:
                 nota_ctx = f" [Contexto activo: última carpeta='{self.contexto_sesion['ultima_carpeta']}']"
 
             indice_inicio_turno = len(self.historial)
+            ejecutadas = []  # herramientas ya ejecutadas en este turno
+            recuerdos = self._recuerdos_para(texto_usuario)
             self.historial.append({"role": "user", "content": texto_usuario + nota_ctx})
 
             extra_body = {}
@@ -1061,9 +1087,14 @@ class NimClient:
             try:
                 # Bucle Agéntico ReAct: permite encadenar hasta 5 herramientas en un mismo turno
                 for _ in range(5):
+                    mensajes = list(self.historial)
+                    if recuerdos:
+                        # Se añaden solo a esta llamada, no quedan en el historial
+                        original = mensajes[indice_inicio_turno]
+                        mensajes[indice_inicio_turno] = {**original, "content": f"{original['content']}\n\n{recuerdos}"}
                     kwargs_llamada = {
                         "model": self.modelo,
-                        "messages": self.historial,
+                        "messages": mensajes,
                         "tools": HERRAMIENTAS,
                         "tool_choice": "auto",
                         "temperature": 0.3,
@@ -1092,19 +1123,38 @@ class NimClient:
                             ],
                         })
 
+                        confirmacion = None
                         for tool_call in mensaje.tool_calls:
                             nombre_fn = tool_call.function.name
                             try:
                                 args_fn = json.loads(tool_call.function.arguments or "{}")
                             except json.JSONDecodeError:
                                 args_fn = {}
+                            if not isinstance(args_fn, dict):
+                                args_fn = {}
 
-                            resultado_fn = self._ejecutar_herramienta(nombre_fn, args_fn)
+                            if confirmacion:
+                                resultado_fn = "No ejecutada: hay una acción esperando confirmación."
+                            else:
+                                antes = GestorConfirmacion.solicitudes
+                                resultado_fn = self._ejecutar_herramienta(nombre_fn, args_fn)
+                                if GestorConfirmacion.solicitudes > antes:
+                                    confirmacion = str(resultado_fn)
+                                else:
+                                    ejecutadas.append(nombre_fn)
                             self.historial.append({
                                 "role": "tool",
                                 "tool_call_id": tool_call.id,
                                 "content": str(resultado_fn),
                             })
+
+                        # La pregunta de confirmación llega tal cual al usuario
+                        if confirmacion:
+                            self.historial.append({"role": "assistant", "content": confirmacion})
+                            self._recortar_historial_seguro(max_mensajes=12)
+                            self._recordar(texto_usuario)
+                            transmitir_desde_hilo_externo("ESPERA", "#0077ff")
+                            return confirmacion
 
                         # Vuelve a consultar al LLM con los resultados para encadenar más pasos o responder
                         continue
@@ -1121,6 +1171,7 @@ class NimClient:
                         return str(resultado_fn)
 
                     self.historial.append({"role": "assistant", "content": texto_bruto})
+                    self._recordar(texto_usuario)
                     self._recortar_historial_seguro(max_mensajes=12)
 
                     transmitir_desde_hilo_externo("ESPERA", "#0077ff")
@@ -1128,14 +1179,22 @@ class NimClient:
 
                 self._recortar_historial_seguro(max_mensajes=12)
                 transmitir_desde_hilo_externo("ESPERA", "#0077ff")
-                return "Tareas encadenadas completadas con éxito, Señor."
+                return "Señor, llegué al límite de pasos y la tarea puede estar incompleta. Revise el resultado."
 
             except Exception as e:
-                # Rollback completo del turno fallido para evitar historiales corruptos
-                self.historial = self.historial[:indice_inicio_turno]
-                logger.error(f"Error en NimClient.procesar_orden (rollback aplicado): {e}")
+                logger.error(f"Error en NimClient.procesar_orden: {e}")
                 transmitir_desde_hilo_externo("ESPERA", "#0077ff")
-                return f"Mis disculpas, Señor. Hubo un inconveniente en mi núcleo de procesamiento: {e}"
+                if ejecutadas:
+                    # Ya hubo efectos reales: se conserva el registro para no repetirlos
+                    aviso = (
+                        f"Señor, ejecuté {', '.join(ejecutadas)}, pero falló el paso siguiente. "
+                        "No repetiré lo ya hecho."
+                    )
+                    self.historial.append({"role": "assistant", "content": aviso})
+                    return aviso
+                # Sin efectos: rollback completo del turno
+                self.historial = self.historial[:indice_inicio_turno]
+                return "Mis disculpas, Señor. Mi núcleo de procesamiento falló; intente de nuevo."
 
     def generar_respuesta(self, orden_usuario: str, max_iteraciones: int = 4) -> str:
         return self.procesar_orden(orden_usuario)
