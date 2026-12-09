@@ -2,10 +2,28 @@
     let globeInstance = null;
     const marcadores = [];
     const arcos = [];
-    const ORIGEN_BASE = { lat: 20.6597, lng: -103.3496 }; // Guadalajara, MX
+    let origenBase = { lat: 0.0, lng: 0.0, listo: false };
 
     function prefersReducedMotion() {
         return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    }
+
+    function detectarOrigenNavegador() {
+        if (!("geolocation" in navigator)) return;
+        navigator.geolocation.getCurrentPosition(
+            (pos) => {
+                origenBase = {
+                    lat: pos.coords.latitude,
+                    lng: pos.coords.longitude,
+                    listo: true,
+                };
+                actualizarTelemetria(origenBase.lat, origenBase.lng, "GPS LOCAL SINCRONIZADO");
+            },
+            () => {
+                // Si se niega permiso en el navegador, usará destino.origen (IP backend)
+            },
+            { enableHighAccuracy: false, timeout: 6000, maximumAge: 300000 }
+        );
     }
 
     function calcularDistanciaKm(lat1, lon1, lat2, lon2) {
@@ -41,8 +59,12 @@
         if (telLat) telLat.textContent = `${Number(lat).toFixed(4)}°`;
         if (telLng) telLng.textContent = `${Number(lng).toFixed(4)}°`;
         if (telDist) {
-            const km = calcularDistanciaKm(ORIGEN_BASE.lat, ORIGEN_BASE.lng, lat, lng);
-            telDist.textContent = `${km.toLocaleString("es-MX")} KM`;
+            if (origenBase.listo) {
+                const km = calcularDistanciaKm(origenBase.lat, origenBase.lng, lat, lng);
+                telDist.textContent = `${km.toLocaleString("es-MX")} KM`;
+            } else {
+                telDist.textContent = "-- KM";
+            }
         }
         if (telStatus) telStatus.textContent = estado;
     }
@@ -52,15 +74,17 @@
         const reticle = document.getElementById("we-lock-reticle");
         if (!M || !reticle || prefersReducedMotion()) return;
 
-        M.animate(
-            reticle,
-            {
-                opacity: [0, 1, 0.9, 0],
-                scale: [1.75, 0.92, 1.05, 0.8],
-                rotate: [0, 135],
-            },
-            { duration: 1.15, ease: [0.22, 1, 0.36, 1] }
-        );
+        try {
+            M.animate(
+                reticle,
+                {
+                    opacity: [0, 1, 0.9, 0],
+                    scale: [1.75, 0.92, 1.05, 0.8],
+                    rotate: [0, 135],
+                },
+                { duration: 1.15, ease: [0.22, 1, 0.36, 1] }
+            );
+        } catch (_) {}
     }
 
     function animarTarjetaSpring(abrir = true) {
@@ -68,44 +92,84 @@
         const card = document.getElementById("we-preview-card");
         if (!card) return;
 
-        if (!M || prefersReducedMotion()) {
-            card.style.opacity = abrir ? "1" : "0";
-            card.style.transform = abrir ? "translateY(0) scale(1)" : "translateY(24px) scale(0.96)";
-            card.classList.toggle("visible", abrir);
+        if (abrir) {
+            card.classList.add("visible");
+            card.style.opacity = "1";
+            card.style.transform = "translateY(0) scale(1)";
+
+            if (M && !prefersReducedMotion()) {
+                try {
+                    M.animate(
+                        card,
+                        { opacity: [0, 1], y: [28, 0], scale: [0.94, 1] },
+                        { duration: 0.45, ease: [0.22, 1, 0.36, 1] }
+                    );
+                } catch (_) {}
+            }
+        } else {
+            card.classList.remove("visible");
+            card.style.opacity = "0";
+        }
+    }
+
+    function actualizarPanelClima(clima) {
+        const panel = document.getElementById("we-weather-panel");
+        if (!panel) return;
+
+        if (!clima || !clima.disponible) {
+            panel.classList.remove("visible");
+            panel.style.opacity = "0";
             return;
         }
 
-        if (abrir) {
-            card.classList.add("visible");
-            M.animate(
-                card,
-                {
-                    opacity: [0, 1],
-                    y: [34, 0],
-                    scale: [0.91, 1],
-                },
-                {
-                    easing: M.spring({ stiffness: 270, damping: 22, mass: 0.9 }),
-                }
-            );
+        const setTxt = (id, val) => {
+            const el = document.getElementById(id);
+            if (el) el.textContent = val;
+        };
 
-            // Entrada escalonada de los textos y botones internos de la tarjeta
-            const hijos = card.querySelectorAll(".we-card-title, .we-card-country, .we-card-desc, .we-card-actions");
-            if (hijos.length) {
+        setTxt("we-wp-time", `${clima.hora_local} ${clima.zona_horaria}`);
+        setTxt("we-wp-temp", `${Math.round(clima.temperatura)}°C`);
+        setTxt("we-wp-cond", clima.condicion);
+        setTxt("we-wp-feels", `${Math.round(clima.sensacion)}°C`);
+        setTxt("we-wp-hum", `${clima.humedad}%`);
+        setTxt("we-wp-wind", `${clima.viento_kmh} km/h`);
+        setTxt("we-wp-elev", clima.elevacion_m !== null ? `${Math.round(clima.elevacion_m)} m` : "--");
+        setTxt("we-wp-aqi", clima.aqi !== null ? `${clima.aqi} (${clima.aqi_estado})` : "N/D");
+        setTxt("we-wp-uv", clima.uv_index !== null ? clima.uv_index : "N/D");
+        setTxt("we-wp-sunrise", clima.amanecer);
+        setTxt("we-wp-sunset", clima.atardecer);
+
+        const iconEl = document.getElementById("we-wp-icon-el");
+        if (iconEl) iconEl.className = `fa-solid ${clima.icono || "fa-cloud"}`;
+
+        const forecastBox = document.getElementById("we-wp-forecast");
+        if (forecastBox) {
+            forecastBox.innerHTML = (clima.pronostico || [])
+                .map(
+                    (d) => `
+                    <div class="we-wp-day">
+                        <div>${d.fecha}</div>
+                        <i class="fa-solid ${d.icono}"></i>
+                        <div><strong>${d.max}°</strong> / ${d.min}°</div>
+                        <div>💧 ${d.lluvia_prob}%</div>
+                    </div>`
+                )
+                .join("");
+        }
+
+        panel.classList.add("visible");
+        panel.style.opacity = "1";
+        panel.style.transform = "translateX(0)";
+
+        const M = window.Motion;
+        if (M && !prefersReducedMotion()) {
+            try {
                 M.animate(
-                    hijos,
-                    { opacity: [0, 1], x: [-10, 0] },
-                    { duration: 0.38, delay: M.stagger(0.055, { start: 0.12 }), ease: [0.22, 1, 0.36, 1] }
+                    panel,
+                    { opacity: [0, 1], x: [-24, 0] },
+                    { duration: 0.45, ease: [0.22, 1, 0.36, 1] }
                 );
-            }
-        } else {
-            M.animate(
-                card,
-                { opacity: [1, 0], y: [0, 22], scale: [1, 0.94] },
-                { duration: 0.25, ease: "easeIn" }
-            ).finished.then(() => {
-                card.classList.remove("visible");
-            });
+            } catch (_) {}
         }
     }
 
@@ -145,6 +209,11 @@
                 if (punto && punto.payload) {
                     mostrarTarjetaDestino(punto.payload);
                 }
+            })
+            .onGlobeClick(({ lat, lng }) => {
+                if (typeof lat === "number" && typeof lng === "number") {
+                    buscarLugarDirecto(`${lat.toFixed(4)}, ${lng.toFixed(4)}`);
+                }
             });
 
         globeInstance.controls().autoRotate = true;
@@ -159,6 +228,7 @@
     }
 
     function mostrarTarjetaDestino(destino) {
+        const imgWrap = document.querySelector(".we-card-image-wrap");
         const imgEl = document.getElementById("we-card-img");
         const coordsEl = document.getElementById("we-card-coords");
         const titleEl = document.getElementById("we-card-title");
@@ -167,8 +237,16 @@
         const mapsBtn = document.getElementById("we-btn-maps");
         const streetBtn = document.getElementById("we-btn-street");
 
-        if (imgEl) {
-            imgEl.src = destino.imagen_url || "https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg";
+        if (imgEl && imgWrap) {
+            if (destino.imagen_url) {
+                imgEl.style.display = "block";
+                imgEl.src = destino.imagen_url;
+                imgWrap.style.background = "#081c30";
+            } else {
+                imgEl.style.display = "none";
+                imgWrap.style.background =
+                    "radial-gradient(circle at center, rgba(0,240,255,0.22) 0%, #041324 75%)";
+            }
         }
         if (coordsEl) {
             coordsEl.textContent = `${Number(destino.lat).toFixed(4)}°, ${Number(destino.lng).toFixed(4)}°`;
@@ -180,16 +258,29 @@
         if (streetBtn) streetBtn.href = destino.street_view_url || destino.google_maps_url || "#";
 
         animarTarjetaSpring(true);
+        actualizarPanelClima(destino.clima_zona);
     }
 
     window.proyectarDestinoEnGlobo = function (rawPayload) {
         const destino = rawPayload && rawPayload.destino ? rawPayload.destino : rawPayload;
         if (!destino || typeof destino.lat !== "number") return;
 
+        if (!origenBase.listo && destino.origen && destino.origen.fuente !== "fallback") {
+            origenBase = {
+                lat: Number(destino.origen.lat),
+                lng: Number(destino.origen.lng),
+                listo: true,
+            };
+        }
+
         setTimeout(() => {
             ajustarTamanoGlobo();
             animarLockOnHUD();
-            actualizarTelemetria(destino.lat, destino.lng, `OBJETIVO FIJADO: ${(destino.lugar || "").toUpperCase()}`);
+            actualizarTelemetria(
+                destino.lat,
+                destino.lng,
+                `OBJETIVO FIJADO: ${(destino.lugar || "").toUpperCase()}`
+            );
 
             marcadores.length = 0;
             marcadores.push({
@@ -199,12 +290,14 @@
             });
 
             arcos.length = 0;
-            arcos.push({
-                startLat: ORIGEN_BASE.lat,
-                startLng: ORIGEN_BASE.lng,
-                endLat: destino.lat,
-                endLng: destino.lng,
-            });
+            if (origenBase.listo) {
+                arcos.push({
+                    startLat: origenBase.lat,
+                    startLng: origenBase.lng,
+                    endLat: destino.lat,
+                    endLng: destino.lng,
+                });
+            }
 
             if (globeInstance) {
                 globeInstance.controls().autoRotate = false;
@@ -237,9 +330,14 @@
             const data = await resp.json();
             if (data.ok && data.payload) {
                 window.proyectarDestinoEnGlobo(data.payload);
+            } else {
+                const telStatus = document.getElementById("we-tel-status");
+                if (telStatus) telStatus.textContent = "SIN COINCIDENCIA EN MAPA";
             }
         } catch (err) {
             console.error("[WorldExplorer] Error buscando lugar:", err);
+            const telStatus = document.getElementById("we-tel-status");
+            if (telStatus) telStatus.textContent = "ERROR DE ENLACE SATELITAL";
         } finally {
             if (btn) btn.textContent = "EXPLORAR";
         }
@@ -249,53 +347,55 @@
         const M = window.Motion;
         if (!M || prefersReducedMotion()) return;
 
-        const hero = document.querySelector(".iw-hero");
-        if (hero) {
-            M.animate(
-                hero,
-                { opacity: [0, 1], y: [20, 0], filter: ["blur(8px)", "blur(0px)"] },
-                { duration: 0.6, ease: [0.22, 1, 0.36, 1] }
-            );
-        }
+        try {
+            const hero = document.querySelector(".iw-hero");
+            if (hero) {
+                M.animate(
+                    hero,
+                    { opacity: [0, 1], y: [20, 0] },
+                    { duration: 0.6, ease: [0.22, 1, 0.36, 1] }
+                );
+            }
 
-        const sweep = document.querySelector(".iw-radar-sweep");
-        if (sweep) {
-            M.animate(sweep, { rotate: [0, 360] }, { duration: 3.4, repeat: Infinity, ease: "linear" });
-        }
+            const sweep = document.querySelector(".iw-radar-sweep");
+            if (sweep) {
+                M.animate(sweep, { rotate: [0, 360] }, { duration: 3.4, repeat: Infinity, ease: "linear" });
+            }
 
-        const ring = document.querySelector(".iw-radar-ring");
-        if (ring) {
-            M.animate(
-                ring,
-                { scale: [0.92, 1.08, 0.92], opacity: [0.45, 0.95, 0.45] },
-                { duration: 2.6, repeat: Infinity, ease: "easeInOut" }
-            );
-        }
+            const ring = document.querySelector(".iw-radar-ring");
+            if (ring) {
+                M.animate(
+                    ring,
+                    { scale: [0.92, 1.08, 0.92], opacity: [0.45, 0.95, 0.45] },
+                    { duration: 2.6, repeat: Infinity, ease: "easeInOut" }
+                );
+            }
 
-        const cards = document.querySelectorAll(".iw-grid .module-card");
-        if (cards.length) {
-            M.animate(
-                cards,
-                { opacity: [0, 1], y: [24, 0], scale: [0.96, 1] },
-                { duration: 0.5, delay: M.stagger(0.08, { start: 0.15 }), ease: [0.22, 1, 0.36, 1] }
-            );
-        }
+            const cards = document.querySelectorAll(".iw-grid .module-card");
+            if (cards.length) {
+                M.animate(
+                    cards,
+                    { opacity: [0, 1], y: [24, 0], scale: [0.96, 1] },
+                    { duration: 0.5, delay: M.stagger(0.08, { start: 0.15 }), ease: [0.22, 1, 0.36, 1] }
+                );
+            }
 
-        const chips = document.querySelectorAll(".iw-cmd-chip");
-        if (chips.length) {
-            M.animate(
-                chips,
-                { opacity: [0, 1], x: [-12, 0] },
-                { duration: 0.4, delay: M.stagger(0.06, { start: 0.3 }), ease: [0.22, 1, 0.36, 1] }
-            );
-        }
+            const chips = document.querySelectorAll(".iw-cmd-chip");
+            if (chips.length) {
+                M.animate(
+                    chips,
+                    { opacity: [0, 1], x: [-12, 0] },
+                    { duration: 0.4, delay: M.stagger(0.06, { start: 0.3 }), ease: [0.22, 1, 0.36, 1] }
+                );
+            }
+        } catch (_) {}
     }
 
     document.addEventListener("DOMContentLoaded", () => {
+        detectarOrigenNavegador();
         inicializarGlobo();
         animarPaginaModuloWorld();
 
-        // Si se abre el dashboard con /?vista=world, activar automáticamente el globo
         const params = new URLSearchParams(window.location.search);
         if (params.get("vista") === "world" && typeof window.switchView === "function") {
             setTimeout(() => window.switchView("world"), 180);
@@ -318,12 +418,16 @@
         if (btnCerrar) {
             btnCerrar.addEventListener("click", () => {
                 animarTarjetaSpring(false);
+                const weatherPanel = document.getElementById("we-weather-panel");
+                if (weatherPanel) {
+                    weatherPanel.classList.remove("visible");
+                    weatherPanel.style.opacity = "0";
+                }
                 if (globeInstance) globeInstance.controls().autoRotate = true;
-                actualizarTelemetria(ORIGEN_BASE.lat, ORIGEN_BASE.lng, "ÓRBITA LIBRE");
+                actualizarTelemetria(origenBase.lat, origenBase.lng, "ÓRBITA LIBRE");
             });
         }
 
-        // Píldoras de destinos rápidos
         document.querySelectorAll(".we-pill").forEach((pill) => {
             pill.addEventListener("click", () => {
                 const destino = pill.getAttribute("data-lugar") || pill.textContent;
@@ -331,7 +435,6 @@
             });
         });
 
-        // Chips de comandos en /modulos/world (copian al portapapeles con feedback visual)
         document.querySelectorAll(".iw-cmd-chip").forEach((chip) => {
             chip.addEventListener("click", () => {
                 const texto = chip.getAttribute("data-cmd") || chip.textContent;

@@ -55,7 +55,7 @@
     top: 14px;
     left: 16px;
     right: 16px;
-    z-index: 20;
+    z-index: 24;
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
@@ -67,7 +67,7 @@
 .we-left-hud {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 7px;
     pointer-events: none;
 }
 
@@ -79,10 +79,10 @@
     background: rgba(4, 18, 34, 0.88);
     border: 1px solid rgba(0, 240, 255, 0.45);
     color: #00f0ff;
-    padding: 8px 14px;
+    padding: 7px 14px;
     border-radius: 8px;
     font-family: 'Orbitron', sans-serif;
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     letter-spacing: 1.5px;
     text-transform: uppercase;
     backdrop-filter: blur(10px);
@@ -112,11 +112,11 @@
 }
 
 .we-pill {
-    background: rgba(4, 20, 38, 0.82);
-    border: 1px solid rgba(0, 240, 255, 0.28);
+    background: rgba(4, 20, 38, 0.84);
+    border: 1px solid rgba(0, 240, 255, 0.3);
     color: #9beeff;
     font-family: 'Share Tech Mono', monospace;
-    font-size: 0.74rem;
+    font-size: 0.73rem;
     padding: 4px 10px;
     border-radius: 999px;
     cursor: pointer;
@@ -125,8 +125,19 @@
 }
 
 .we-pill:hover {
-    background: rgba(0, 240, 255, 0.18);
+    background: rgba(0, 240, 255, 0.2);
     border-color: #00f0ff;
+    color: #ffffff;
+}
+
+.we-pill-origin {
+    border-color: rgba(0, 255, 170, 0.45);
+    color: #7dffcf;
+}
+
+.we-pill-origin:hover {
+    background: rgba(0, 255, 170, 0.18);
+    border-color: #00ffaa;
     color: #ffffff;
 }
 
@@ -156,7 +167,7 @@
     outline: none;
     color: #e6f7ff;
     font-family: 'Share Tech Mono', monospace;
-    font-size: 0.9rem;
+    font-size: 0.88rem;
     width: 245px;
 }
 
@@ -166,7 +177,7 @@
     color: #020b16;
     font-family: 'Orbitron', sans-serif;
     font-weight: 700;
-    font-size: 0.75rem;
+    font-size: 0.74rem;
     padding: 8px 15px;
     border-radius: 7px;
     cursor: pointer;
@@ -185,20 +196,174 @@
     flex: 1;
 }
 
-/* Franja inferior izquierda de telemetría GPS */
+/* =========================================================
+   PANEL ATMOSFÉRICO Y DATOS DE ZONA (IZQUIERDA DEL GLOBO)
+   ========================================================= */
+.we-weather-panel {
+    position: absolute;
+    top: 94px;
+    left: 16px;
+    width: 292px;
+    max-width: calc(100% - 32px);
+    z-index: 22;
+    background: rgba(5, 19, 36, 0.91);
+    border: 1px solid rgba(0, 240, 255, 0.42);
+    border-radius: 14px;
+    padding: 12px 14px;
+    backdrop-filter: blur(14px);
+    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.62), 0 0 18px rgba(0, 240, 255, 0.14);
+    opacity: 0;
+    transform: translateX(-24px);
+    pointer-events: none;
+    visibility: hidden;
+    transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.we-weather-panel.visible {
+    opacity: 1;
+    transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
+}
+
+.we-wp-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.7rem;
+    color: #00f0ff;
+    letter-spacing: 1px;
+    border-bottom: 1px solid rgba(0, 240, 255, 0.2);
+    padding-bottom: 7px;
+    margin-bottom: 9px;
+}
+
+.we-wp-time {
+    font-family: 'Share Tech Mono', monospace;
+    color: #9beeff;
+    background: rgba(0, 240, 255, 0.12);
+    padding: 2px 7px;
+    border-radius: 5px;
+}
+
+.we-wp-main {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+}
+
+.we-wp-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 11px;
+    background: rgba(0, 240, 255, 0.12);
+    border: 1px solid rgba(0, 240, 255, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+    color: #00f0ff;
+    text-shadow: 0 0 12px rgba(0, 240, 255, 0.6);
+    flex-shrink: 0;
+}
+
+.we-wp-temp {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.45rem;
+    font-weight: 800;
+    color: #ffffff;
+    line-height: 1.1;
+}
+
+.we-wp-cond {
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 0.92rem;
+    color: #9beeff;
+}
+
+.we-wp-metrics {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    margin-bottom: 9px;
+}
+
+.we-wp-stat {
+    background: rgba(2, 12, 24, 0.78);
+    border: 1px solid rgba(0, 240, 255, 0.18);
+    border-radius: 8px;
+    padding: 5px 8px;
+    display: flex;
+    flex-direction: column;
+}
+
+.we-wp-stat span {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.64rem;
+    color: #79b8d1;
+}
+
+.we-wp-stat strong {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.74rem;
+    color: #e6f7ff;
+    margin-top: 2px;
+}
+
+.we-wp-sun {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.74rem;
+    color: #9beeff;
+    padding: 6px 4px;
+    border-top: 1px solid rgba(0, 240, 255, 0.15);
+    margin-bottom: 7px;
+}
+
+.we-wp-forecast {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+}
+
+.we-wp-day {
+    background: rgba(0, 240, 255, 0.06);
+    border: 1px solid rgba(0, 240, 255, 0.2);
+    border-radius: 8px;
+    padding: 5px 4px;
+    text-align: center;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    color: #cdeeff;
+}
+
+.we-wp-day i {
+    display: block;
+    margin: 3px 0;
+    color: #00f0ff;
+    font-size: 0.86rem;
+}
+
+/* =========================================================
+   FRANJA INFERIOR DE TELEMETRÍA GPS Y RETÍCULA LOCK-ON
+   ========================================================= */
 .we-telemetry-strip {
     position: absolute;
-    bottom: 16px;
+    bottom: 14px;
     left: 16px;
     z-index: 20;
     display: flex;
-    gap: 14px;
-    background: rgba(4, 18, 34, 0.85);
-    border: 1px solid rgba(0, 240, 255, 0.3);
+    flex-wrap: wrap;
+    gap: 12px;
+    background: rgba(4, 18, 34, 0.88);
+    border: 1px solid rgba(0, 240, 255, 0.32);
     border-radius: 9px;
-    padding: 7px 13px;
+    padding: 6px 12px;
     font-family: 'Share Tech Mono', monospace;
-    font-size: 0.76rem;
+    font-size: 0.74rem;
     color: #8ee8ff;
     backdrop-filter: blur(8px);
     pointer-events: none;
@@ -208,7 +373,6 @@
     color: #00f0ff;
 }
 
-/* Retícula central animada al fijar objetivo */
 .we-lock-reticle {
     position: absolute;
     top: 50%;
@@ -225,13 +389,15 @@
     box-shadow: 0 0 25px rgba(0, 240, 255, 0.35);
 }
 
-/* Tarjeta HUD flotante de vista previa */
+/* =========================================================
+   TARJETA HUD DE VISTA PREVIA (DERECHA DEL GLOBO)
+   ========================================================= */
 .we-preview-card {
     position: absolute;
-    bottom: 18px;
-    right: 18px;
-    width: 365px;
-    max-width: calc(100% - 36px);
+    bottom: 16px;
+    right: 16px;
+    width: 355px;
+    max-width: calc(100% - 32px);
     z-index: 25;
     background: rgba(5, 19, 36, 0.94);
     border: 1px solid rgba(0, 240, 255, 0.5);
@@ -243,9 +409,12 @@
     transform: translateY(28px) scale(0.94);
     pointer-events: none;
     visibility: hidden;
+    transition: opacity 0.35s ease, transform 0.35s ease;
 }
 
 .we-preview-card.visible {
+    opacity: 1;
+    transform: translateY(0) scale(1);
     visibility: visible;
     pointer-events: auto;
 }
@@ -253,9 +422,12 @@
 .we-card-image-wrap {
     position: relative;
     width: 100%;
-    height: 170px;
+    height: 160px;
     background: #081c30;
     overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 
 .we-card-image-wrap img {
@@ -278,7 +450,7 @@
     border: 1px solid rgba(0, 240, 255, 0.45);
     color: #7ef1ff;
     font-family: 'Share Tech Mono', monospace;
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     padding: 3px 9px;
     border-radius: 6px;
 }
@@ -303,21 +475,21 @@
 }
 
 .we-card-body {
-    padding: 15px 16px;
+    padding: 14px 16px;
 }
 
 .we-card-title {
     margin: 0 0 4px 0;
     color: #ffffff;
     font-family: 'Orbitron', sans-serif;
-    font-size: 1.04rem;
+    font-size: 1.02rem;
     font-weight: 700;
 }
 
 .we-card-country {
     color: #00d4ff;
     font-family: 'Share Tech Mono', monospace;
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     text-transform: uppercase;
     letter-spacing: 1px;
     margin-bottom: 8px;
@@ -326,10 +498,10 @@
 .we-card-desc {
     color: #c4d8e8;
     font-family: 'Rajdhani', sans-serif;
-    font-size: 0.96rem;
-    line-height: 1.42;
-    margin: 0 0 14px 0;
-    max-height: 84px;
+    font-size: 0.94rem;
+    line-height: 1.4;
+    margin: 0 0 13px 0;
+    max-height: 80px;
     overflow-y: auto;
 }
 
@@ -346,7 +518,7 @@
     color: #020c18;
     font-family: 'Orbitron', sans-serif;
     font-weight: 700;
-    font-size: 0.76rem;
+    font-size: 0.74rem;
     padding: 9px 12px;
     border-radius: 8px;
     transition: filter 0.2s ease, box-shadow 0.2s ease;
@@ -364,7 +536,7 @@
     color: #7ef1ff;
     font-family: 'Orbitron', sans-serif;
     font-weight: 600;
-    font-size: 0.76rem;
+    font-size: 0.74rem;
     padding: 9px 11px;
     border-radius: 8px;
     transition: background 0.2s ease;
@@ -509,4 +681,21 @@
 .iw-cmd-chip:hover {
     background: rgba(0, 240, 255, 0.2);
     border-color: #00f0ff;
+}
+
+@media (max-height: 740px) {
+    .we-weather-panel {
+        top: 86px;
+        padding: 9px 12px;
+    }
+    .we-wp-main {
+        margin-bottom: 7px;
+    }
+    .we-wp-metrics {
+        gap: 4px;
+        margin-bottom: 6px;
+    }
+    .we-wp-stat {
+        padding: 4px 7px;
+    }
 }

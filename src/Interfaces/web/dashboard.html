@@ -321,7 +321,7 @@
                             <h3>WORLD EXPLORER</h3>
                         </div>
                         <div class="card-body">
-                            <p>Globo holográfico 3D, geolocalización global, vistas previas y enlace Google Maps.</p>
+                            <p>Globo holográfico 3D, clima en tiempo real, geolocalización y Google Maps.</p>
                         </div>
                         <div class="card-foot">
                             <span class="badge"><i class="fa-solid fa-circle"></i> ONLINE</span>
@@ -338,22 +338,96 @@
                 </div>
             </div>
 
-            <!-- VISTA WORLD EXPLORER (GLOBO 3D) -->
+            <!-- VISTA WORLD EXPLORER (GLOBO 3D + ATMÓSFERA) -->
             <div id="view-world" class="view-panel">
                 <div class="we-container">
                     <div class="we-topbar">
-                        <div class="we-badge">
-                            <i class="fa-solid fa-satellite-dish"></i> WORLD EXPLORER // GLOBAL RECON
+                        <div class="we-left-hud">
+                            <div class="we-badge">
+                                <span class="we-pulse-dot"></span> WORLD EXPLORER // GLOBAL RECON
+                            </div>
+                            <div class="we-quick-pills">
+                                <button type="button" class="we-pill we-pill-origin" data-lugar="Mi ubicación">
+                                    <i class="fa-solid fa-crosshairs"></i> MI UBICACIÓN
+                                </button>
+                                <button type="button" class="we-pill" data-lugar="Kioto, Japón">KIOTO</button>
+                                <button type="button" class="we-pill" data-lugar="Machu Picchu, Perú">MACHU PICCHU</button>
+                                <button type="button" class="we-pill" data-lugar="Reikiavik, Islandia">REIKIAVIK</button>
+                                <button type="button" class="we-pill" data-lugar="Coliseo Romano, Italia">ROMA</button>
+                            </div>
                         </div>
+
                         <div class="we-search-box">
-                            <input type="text" id="we-search-input" placeholder="Buscar ciudad, monumento o coordenadas..." autocomplete="off">
+                            <input type="text" id="we-search-input" placeholder="Ciudad, monumento, 'mi ubicación' o lat, lng..." autocomplete="off">
                             <button id="we-search-btn" type="button">EXPLORAR</button>
                         </div>
                     </div>
 
+                    <!-- Retícula animada al fijar coordenadas -->
+                    <div id="we-lock-reticle" class="we-lock-reticle"></div>
+
+                    <!-- Lienzo WebGL del Globo 3D -->
                     <div id="we-globe-canvas"></div>
 
-                    <!-- Tarjeta HUD de Vista Previa -->
+                    <!-- Panel Lateral Izquierdo: Clima y Telemetría de Zona (Open-Meteo) -->
+                    <aside id="we-weather-panel" class="we-weather-panel">
+                        <div class="we-wp-header">
+                            <span><i class="fa-solid fa-cloud-bolt"></i> ATMÓSFERA & ZONA</span>
+                            <span id="we-wp-time" class="we-wp-time">--:-- UTC</span>
+                        </div>
+
+                        <div class="we-wp-main">
+                            <div class="we-wp-icon"><i id="we-wp-icon-el" class="fa-solid fa-sun"></i></div>
+                            <div>
+                                <div id="we-wp-temp" class="we-wp-temp">--°C</div>
+                                <div id="we-wp-cond" class="we-wp-cond">Selecciona un destino</div>
+                            </div>
+                        </div>
+
+                        <div class="we-wp-metrics">
+                            <div class="we-wp-stat">
+                                <span>SENSACIÓN</span>
+                                <strong id="we-wp-feels">--°C</strong>
+                            </div>
+                            <div class="we-wp-stat">
+                                <span>HUMEDAD</span>
+                                <strong id="we-wp-hum">--%</strong>
+                            </div>
+                            <div class="we-wp-stat">
+                                <span>VIENTO</span>
+                                <strong id="we-wp-wind">-- km/h</strong>
+                            </div>
+                            <div class="we-wp-stat">
+                                <span>ELEVACIÓN</span>
+                                <strong id="we-wp-elev">-- m</strong>
+                            </div>
+                            <div class="we-wp-stat">
+                                <span>CALIDAD AIRE</span>
+                                <strong id="we-wp-aqi">--</strong>
+                            </div>
+                            <div class="we-wp-stat">
+                                <span>ÍNDICE UV</span>
+                                <strong id="we-wp-uv">--</strong>
+                            </div>
+                        </div>
+
+                        <div class="we-wp-sun">
+                            <span><i class="fa-solid fa-sunrise"></i> <strong id="we-wp-sunrise">--:--</strong></span>
+                            <span><i class="fa-solid fa-sunset"></i> <strong id="we-wp-sunset">--:--</strong></span>
+                        </div>
+
+                        <div id="we-wp-forecast" class="we-wp-forecast"></div>
+                    </aside>
+
+                    <!-- Telemetría GPS en vivo -->
+                    <div class="we-telemetry-strip">
+                        <span>LAT: <strong id="we-tel-lat">0.0000°</strong></span>
+                        <span>LNG: <strong id="we-tel-lng">0.0000°</strong></span>
+                        <span>DIST: <strong id="we-tel-dist">-- KM</strong></span>
+                        <span>ESTADO: <strong id="we-tel-status">ÓRBITA ACTIVA</strong></span>
+                    </div>
+
+                    <!-- Tarjeta HUD de Vista Previa (Derecha del Globo) -->
                     <div id="we-preview-card" class="we-preview-card">
                         <div class="we-card-image-wrap">
                             <img id="we-card-img" src="" alt="Vista previa del destino">
