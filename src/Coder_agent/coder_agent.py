@@ -1,11 +1,4 @@
-"""
-Coder_agent: El módulo de programación de REVAN (Soporte Multilenguaje).
-
-Genera código en Python, C++, C#, Java, Rust, Go, JS, etc.
-- Python: Se ejecuta en sandbox y se guarda como .py.
-- Lenguajes compilados/web (C++, C#, Rust, JS, etc.): Se guardan con su extensión
-    correspondiente en 'Escritorio/Codigos_REVAN/'.
-"""
+import ast
 import re
 import os
 import time
@@ -137,7 +130,7 @@ def generar_codigo(descripcion_tarea: str, api_key: str = None, modelo: str = No
         raise ValueError("Falta la 'CODER_API_KEY' o 'NVIDIA_NIM_API_KEY' en la configuración.")
 
     modelo_final = _obtener_modelo(modelo)
-    url = "[https://integrate.api.nvidia.com/v1/chat/completions](https://integrate.api.nvidia.com/v1/chat/completions)"
+    url = "https://integrate.api.nvidia.com/v1/chat/completions"
 
     headers = {
         "Authorization": f"Bearer {api_key}",
@@ -167,6 +160,14 @@ def generar_codigo(descripcion_tarea: str, api_key: str = None, modelo: str = No
 def detectar_formato(codigo: str):
     """Determina la sintaxis y extensión adecuada para el lenguaje generado."""
     c_str = codigo.lower()
+
+    # Si es sintaxis Python válida, es Python (aunque mencione 'const ' o 'function ')
+    if "console.log(" not in c_str:
+        try:
+            ast.parse(codigo)
+            return "Python", ".py"
+        except (SyntaxError, ValueError):
+            pass
 
     if "void setup()" in c_str and "void loop()" in c_str:
         return "Arduino C++", ".ino"
@@ -230,6 +231,11 @@ def _ejecutar_y_formatear(codigo: str, ruta_guardado: str) -> str:
 
 def ejecutar_tarea_codigo(descripcion_tarea: str, api_key: str = None) -> str:
     """Punto de entrada principal para la generación y ejecución de código."""
+    # Permite responder 'confirma' / 'cancela' también desde la terminal de /coder
+    respuesta = procesar_confirmacion_codigo(descripcion_tarea)
+    if respuesta:
+        return respuesta
+
     if not permitir_accion("coder_agent"):
         return (
             "Señor, alcancé el límite de generación de código en el último minuto. "
@@ -251,7 +257,6 @@ def ejecutar_tarea_codigo(descripcion_tarea: str, api_key: str = None) -> str:
         return "El modelo no devolvió código utilizable, Señor. Intente reformular la tarea."
 
     lenguaje, extension = detectar_formato(codigo)
-
     try:
         ruta_guardado = guardar_codigo_generado(codigo, descripcion_tarea, extension)
     except Exception as e:
@@ -284,18 +289,12 @@ def ejecutar_tarea_codigo(descripcion_tarea: str, api_key: str = None) -> str:
         resultado=f"Tarea: '{descripcion_tarea[:80]}' | Riesgo detectado: {categorias or 'ninguno'}",
         nivel=NIVEL_INFO,
     )
-
-    if necesita_confirmacion:
-        etiquetas = ", ".join(categorias)
-        descripcion_para_confirmar = (
-            f"ejecutar código que toca {etiquetas}. Aquí está completo:\n\n{codigo}"
-        )
-        return _gestor_confirmacion_codigo.solicitar(
-            descripcion=descripcion_para_confirmar,
-            callback_confirmar=lambda: _ejecutar_y_formatear(codigo, ruta_guardado),
-        )
-
-    return _ejecutar_y_formatear(codigo, ruta_guardado)
+    # El sandbox no aísla archivos ni red: SIEMPRE se confirma antes de ejecutar
+    etiquetas = ", ".join(categorias) if necesita_confirmacion else "nada detectado (revíselo igualmente)"
+    return _gestor_confirmacion_codigo.solicitar(
+        descripcion=f"ejecutar este código (riesgo: {etiquetas}):\n\n{codigo}",
+        callback_confirmar=lambda: _ejecutar_y_formatear(codigo, ruta_guardado),
+    )
 
 def procesar_confirmacion_codigo(texto_respuesta: str):
     return _gestor_confirmacion_codigo.procesar_respuesta(texto_respuesta)

@@ -118,6 +118,13 @@ def _resolver_ruta_destino_segura(nombre_archivo: str, carpeta_destino: str, ext
     else:
         ruta_dir = obtener_ruta_escritorio()
 
+    # Bloquea rutas como "..\\..\\algo" que se salen de la carpeta del usuario
+    real = os.path.realpath(ruta_dir)
+    escritorio = os.path.realpath(obtener_ruta_escritorio())
+    dentro_de_escritorio = os.path.normcase(real).startswith(os.path.normcase(escritorio + os.sep)) or real == escritorio
+    if not (dentro_de_escritorio or es_ruta_segura(real)):
+        return None, "Señor, esa carpeta está fuera de su carpeta de usuario."
+
     os.makedirs(ruta_dir, exist_ok=True)
     return os.path.join(ruta_dir, nombre_archivo), None
 
@@ -280,15 +287,13 @@ def lanzar_aplicacion_usuario(nombre_app: str) -> str:
             if os.path.exists(ruta):
                 for root, _, files in os.walk(ruta):
                     for file in files:
-                        if nombre_clean in file.lower() and file.endswith((".lnk", ".exe")):
+                        if (nombre_clean in file.lower() and file.lower().endswith((".lnk", ".exe"))
+                                and "uninstall" not in file.lower() and "desinstalar" not in file.lower()):
                             ruta_completa = os.path.join(root, file)
                             os.startfile(ruta_completa)
                             return f"Ejecutando {nombre} desde su sistema, Señor."
-        try:
-            os.startfile(nombre)
-            return f"Ejecutando {nombre}, Señor."
-        except OSError:
-            return f"No se encontró la aplicación {nombre} en el equipo, Señor."
+        # Nunca se ejecuta el texto recibido tal cual: podría ser una ruta o una URL
+        return f"No se encontró la aplicación {nombre} en el equipo, Señor."
 
     except Exception as e:
         return f"Error al lanzar la aplicación {nombre}: {e}"
@@ -310,14 +315,8 @@ def lanzar_videojuego(nombre_juego: str) -> str:
             return "Iniciando Minecraft, Señor."
         except Exception:
             pass
-    try:
-        os.startfile(nombre_juego)
-        return f"Iniciando {nombre_juego}."
-    except OSError:
-        print(f"[REVAN Redirección]: '{nombre_juego}' no se encontró como ejecutable directo. Intentando como aplicación de usuario...")
-        return lanzar_aplicacion_usuario(nombre_juego)
-    except Exception as e:
-        return f"Error al intentar abrir el juego: {e}"
+    # Solo accesos directos reales: primero el menú Inicio y el Escritorio
+    return lanzar_aplicacion_usuario(nombre_juego)
 
 def ejecutar_aplicacion_office(app: str) -> str:
     """Abre aplicaciones de la suite Microsoft Office."""
@@ -338,11 +337,7 @@ def ejecutar_aplicacion_office(app: str) -> str:
             subprocess.Popen(["powerpnt.exe"], shell=False)
             return "Microsoft PowerPoint iniciado."
         else:
-            try:
-                os.startfile(app)
-                return f"Ejecutando {app}."
-            except OSError:
-                return f"No se encontró la aplicación de Office '{app}', Señor."
+            return f"No se encontró la aplicación de Office '{app}', Señor."
     except Exception as e:
         return f"Error al abrir la aplicación de Office '{app}': {e}"
 
