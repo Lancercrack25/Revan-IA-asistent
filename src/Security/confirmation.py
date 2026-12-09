@@ -1,33 +1,3 @@
-"""
-Gestor genérico de 'acciones pendientes de confirmación', con expiración
-(TTL).
-
-Este patrón ya existía duplicado de forma ad-hoc en
-src/Phone/whatsapp_service.py (variable global ACCION_PENDIENTE). Se
-extrajo aquí para que CUALQUIER módulo que vaya a ejecutar una acción
-potencialmente irreversible -el futuro Coder_agent ejecutando código
-generado por IA, borrar archivos, enviar mensajes, etc.- pueda exigir
-confirmación explícita del usuario sin reimplementar la misma lógica de
-TTL y de coincidencia de frases cada vez (y sin repetir el bug que tuvo
-whatsapp_service.py: interpretar "si"/"no" como substring en cualquier
-parte de una frase no relacionada).
-
-Uso típico:
-    gestor = GestorConfirmacion(ttl_segundos=60)
-    def _ejecutar():
-        return hacer_la_accion_real()
-
-    texto_para_hablar = gestor.solicitar(
-        descripcion="Voy a ejecutar 'borrar_temporales.py' en su equipo.",
-        callback_confirmar=_ejecutar,
-    )
-    # ... más tarde, con la siguiente orden del usuario:
-    respuesta = gestor.procesar_respuesta(orden_usuario)
-    if respuesta:
-        # el usuario confirmó o canceló, 'respuesta' ya trae el resultado
-        ...
-"""
-
 import time
 from typing import Callable, Optional
 from src.Security.auditoria import registrar_evento, NIVEL_INFO, NIVEL_ADVERTENCIA
@@ -46,6 +16,10 @@ _MAX_PALABRAS_RESPUESTA_CORTA = 4
 
 
 class GestorConfirmacion:
+    # Compartidos por todos los gestores: solo existe UNA acción pendiente a la vez
+    _activo = None
+    solicitudes = 0
+
     def __init__(self, ttl_segundos: int = 60):
         self.ttl_segundos = ttl_segundos
         self._pendiente: Optional[dict] = None
@@ -61,6 +35,12 @@ class GestorConfirmacion:
         decir para pedir la confirmación. 'callback_confirmar' solo se
         ejecuta si el usuario confirma dentro del TTL.
         """
+        anterior = GestorConfirmacion._activo
+        if anterior is not None and anterior is not self:
+            anterior._pendiente = None  # un "sí" nunca confirma algo antiguo
+        GestorConfirmacion._activo = self
+        GestorConfirmacion.solicitudes += 1
+
         self._pendiente = {
             "descripcion": descripcion,
             "confirmar": callback_confirmar,

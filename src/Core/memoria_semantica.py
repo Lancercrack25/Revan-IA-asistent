@@ -13,6 +13,7 @@ from src.Core.Config_loader import cargar_ajustes
 MAX_CARACTERES_EMBEDDING = 1800
 
 _cliente_nim = None
+_MODELO_EMBEDDING = "nvidia/nemotron-3-embed-1b"
 
 def _obtener_cliente_nim():
     """Inicializa el cliente de NIM de forma perezosa (solo cuando se usa
@@ -26,7 +27,7 @@ def _obtener_cliente_nim():
     if not api_key:
         raise ValueError("Falta NVIDIA_NIM_API_KEY para generar embeddings de memoria semántica.")
 
-    _cliente_nim = OpenAI(base_url="https://integrate.api.nvidia.com/v1", api_key=api_key)
+    _cliente_nim = OpenAI(base_url="https://integrate.api.nvidia.com/v1", api_key=api_key, timeout=6.0, max_retries=0)
     return _cliente_nim
 
 def _generar_embedding(texto: str, input_type: str = "passage"):
@@ -38,7 +39,7 @@ def _generar_embedding(texto: str, input_type: str = "passage"):
     try:
         cliente = _obtener_cliente_nim()
         respuesta = cliente.embeddings.create(
-            model="nvidia/nv-embedqa-e5-v5",
+            model=(cargar_ajustes() or {}).get("EMBEDDING_MODEL", _MODELO_EMBEDDING),
             input=texto,
             encoding_format="float",
             extra_body={"input_type": input_type},
@@ -85,7 +86,7 @@ def guardar_intercambio(rol: str, contenido: str) -> bool:
     finally:
         liberar_conexion(conn)
 
-def buscar_memoria_semantica(consulta: str, top_k: int = 3, similitud_minima: float = 0.75):
+def buscar_memoria_semantica(consulta: str, top_k: int = 3, similitud_minima: float = 0.40):
     embedding_consulta = _generar_embedding(consulta, input_type="query")
     if embedding_consulta is None:
         return []
@@ -96,13 +97,15 @@ def buscar_memoria_semantica(consulta: str, top_k: int = 3, similitud_minima: fl
 
     try:
         cur = conn.cursor()
-        cur.execute("SELECT rol, contenido, fecha, embedding FROM memoria_semantica;")
+        cur.execute("SELECT rol, contenido, fecha, embedding FROM memoria_semantica ORDER BY id DESC LIMIT 2000;")
         filas = cur.fetchall()
         cur.close()
 
         candidatos = []
         for rol, contenido, fecha, embedding_guardado in filas:
             # psycopg2 ya devuelve JSONB como lista/dict de Python directamente
+            if len(embedding_guardado) != len(embedding_consulta):
+                continue  # guardado con otro modelo
             similitud = _similitud_coseno(embedding_consulta, embedding_guardado)
             if similitud >= similitud_minima:
                 candidatos.append({
