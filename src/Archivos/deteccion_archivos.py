@@ -1,10 +1,8 @@
-"""DETECCIÓN: qué es el archivo en realidad (no solo lo que dice su extensión)."""
 import os
 
 TEXTO = {".txt", ".md", ".csv", ".json", ".py"}
 LEGIBLES = TEXTO | {".pdf", ".docx"}
 EJECUTABLES = {".exe", ".dll", ".scr", ".com", ".msi", ".bat", ".cmd", ".ps1", ".vbs", ".js", ".jar", ".lnk", ".hta"}
-
 
 def detectar(ruta: str, nombre: str) -> dict:
     ext = os.path.splitext(nombre)[1].lower()

@@ -23,7 +23,6 @@ def extraer_texto(ruta: str) -> str:
     with open(ruta, encoding="utf-8", errors="replace") as f:
         return f.read(MAX_CARACTERES + 1)
 
-
 def analizar(ruta: str, pregunta: str = "") -> str:
     try:
         texto = extraer_texto(ruta).strip()
@@ -50,7 +49,6 @@ def analizar(ruta: str, pregunta: str = "") -> str:
     except Exception as e:
         print(f"[Archivos]: {e}")
         return "No pude analizar el archivo. Revise la terminal."
-
 
 def ingresar(datos: bytes, nombre: str, pregunta: str = "") -> str:
     nombre = re.sub(r"[^\w.\- ]", "_", os.path.basename(nombre))
