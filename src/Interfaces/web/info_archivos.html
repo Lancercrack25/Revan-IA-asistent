@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REVAN // Archivos</title>
+<style>
+body{background:#050b14;color:#cfe8ff;font-family:Consolas,monospace;max-width:800px;margin:auto;padding:24px}
+h1,a{color:#00e5ff} input,button{width:100%;box-sizing:border-box;margin:6px 0;padding:10px;background:#0b1726;color:inherit;border:1px solid #00e5ff;border-radius:6px}
+button{cursor:pointer} pre{white-space:pre-wrap}
+</style></head><body>
+<a href="/">&larr; Volver</a>
+<h1>ANALIZADOR DE ARCHIVOS</h1>
+<input type="file" id="archivo" accept=".pdf,.docx,.txt,.md,.csv,.json,.py">
+<input id="pregunta" placeholder="Pregunta (vacío = resumen)">
+<button id="boton">Analizar</button>
+<pre id="salida"></pre>
+<script>
+const $ = id => document.getElementById(id);
+$('boton').onclick = async () => {
+  const f = $('archivo').files[0];
+  if (!f) return $('salida').textContent = 'Elige un archivo.';
+  $('boton').disabled = true;
+  $('salida').textContent = 'Analizando...';
+  try {
+    const q = new URLSearchParams({nombre: f.name, pregunta: $('pregunta').value});
+    const r = await fetch('/api/archivos?' + q, {method: 'POST', headers: {'X-Revan': '1'}, body: f});
+    const d = await r.json();
+    $('salida').textContent = d.respuesta || d.detail;
+  } catch (e) { $('salida').textContent = 'No se pudo conectar con REVAN.'; }
+  $('boton').disabled = false;
+};
+</script></body></html>
