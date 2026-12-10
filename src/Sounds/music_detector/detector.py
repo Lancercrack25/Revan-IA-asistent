@@ -80,3 +80,7 @@ def identificar_y_abrir_cancion() -> str:
     except Exception as e:
         print(f"[Music Detector Exception]: {e}")
         return f"Hubo una interrupción al intentar procesar el reconocedor de música: {e}"
+
+
+if __name__ == "__main__":
+    print("RESULTADO:", identificar_y_abrir_cancion().replace("\n", " "), flush=True)
