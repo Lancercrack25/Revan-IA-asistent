@@ -105,6 +105,14 @@ HERRAMIENTAS = [
     {
         "type": "function",
         "function": {
+            "name": "identificar_cancion",
+            "description": "Escucha el audio que está sonando e identifica la canción. Úsala si preguntan qué canción suena.",
+            "parameters": {"type": "object", "properties": {}},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "buscar_en_navegador",
             "description": "Abre el navegador web de Windows y busca cualquier término en Google.",
             "parameters": {
@@ -802,7 +810,14 @@ class NimClient:
                 f"minuto. Espere un momento antes de volver a intentarlo."
             )
         try:
-            if nombre == "buscar_en_navegador":
+            if nombre == "identificar_cancion":
+                # Se importa aquí para que un fallo de audio no impida arrancar REVAN
+                from src.Sounds.music_detector.detector import identificar_y_abrir_cancion
+                resultado = identificar_y_abrir_cancion()
+                registrar_accion_sistema("identificar_cancion", resultado, "MUSICA")
+                return resultado
+
+            elif nombre == "buscar_en_navegador":
                 consulta = argumentos.get("consulta", "")
                 resultado = buscar_en_navegador_sistema(consulta)
                 registrar_accion_sistema(f"buscar_navegador({consulta})", resultado, "NAV_SEARCH")
@@ -1083,7 +1098,6 @@ class NimClient:
             extra_body = {}
             if "nemotron" in self.modelo.lower():
                 extra_body = {"chat_template_kwargs": {"enable_thinking": False}}
-
             try:
                 # Bucle Agéntico ReAct: permite encadenar hasta 5 herramientas en un mismo turno
                 for _ in range(5):
@@ -1102,10 +1116,8 @@ class NimClient:
                     }
                     if extra_body:
                         kwargs_llamada["extra_body"] = extra_body
-
                     respuesta = self.client.chat.completions.create(**kwargs_llamada)
                     mensaje = respuesta.choices[0].message
-
                     if mensaje.tool_calls:
                         self.historial.append({
                             "role": "assistant",
@@ -1147,7 +1159,6 @@ class NimClient:
                                 "tool_call_id": tool_call.id,
                                 "content": str(resultado_fn),
                             })
-
                         # La pregunta de confirmación llega tal cual al usuario
                         if confirmacion:
                             self.historial.append({"role": "assistant", "content": confirmacion})
@@ -1155,11 +1166,9 @@ class NimClient:
                             self._recordar(texto_usuario)
                             transmitir_desde_hilo_externo("ESPERA", "#0077ff")
                             return confirmacion
-
                         # Vuelve a consultar al LLM con los resultados para encadenar más pasos o responder
                         continue
                     texto_bruto = (mensaje.content or "").strip()
-
                     # Respaldo si el modelo devolvió JSON crudo de tool_call en texto
                     tool_crudo = self._intentar_parsear_tool_call_crudo(texto_bruto)
                     if tool_crudo:
@@ -1173,7 +1182,6 @@ class NimClient:
                     self.historial.append({"role": "assistant", "content": texto_bruto})
                     self._recordar(texto_usuario)
                     self._recortar_historial_seguro(max_mensajes=12)
-
                     transmitir_desde_hilo_externo("ESPERA", "#0077ff")
                     return texto_bruto or "Operación completada, Señor."
 
