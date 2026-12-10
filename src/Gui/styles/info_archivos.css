@@ -1,0 +1,33 @@
+:root{--cyan:#00f0ff;--green:#00ff88;--amber:#ffaa00;--red:#ff0055}
+*{box-sizing:border-box;margin:0;padding:0}
+body{min-height:100vh;padding:24px;color:#dff6ff;font:500 17px 'Rajdhani',sans-serif;background-color:#03050a;
+ background-image:linear-gradient(#00f0ff0d 1px,transparent 1px),linear-gradient(90deg,#00f0ff0d 1px,transparent 1px);background-size:40px 40px}
+h1,h2{font-family:'Orbitron',sans-serif;color:var(--cyan);letter-spacing:3px}
+h1{font-size:26px;text-shadow:0 0 14px var(--cyan)} h2{font-size:13px}
+header{display:flex;align-items:center;gap:16px;max-width:1150px;margin:0 auto 20px}
+header span{font-family:'Share Tech Mono',monospace;opacity:.7}
+header a{margin-left:auto;color:var(--cyan);text-decoration:none;border:1px solid var(--cyan);padding:8px 16px;border-radius:6px}
+.reactor{width:56px;height:56px;border-radius:50%;border:2px solid var(--cyan);display:grid;place-items:center;font-size:24px;color:var(--cyan);animation:pulso 2s infinite}
+main{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:20px;max-width:1150px;margin:auto}
+.panel{background:#060a14d9;border:1px solid #00f0ff4d;border-radius:14px;padding:20px;box-shadow:0 0 24px #00f0ff1a;display:flex;flex-direction:column;gap:14px}
+#zona{border:2px dashed var(--cyan);border-radius:12px;padding:34px 12px;display:flex;flex-direction:column;align-items:center;gap:8px;cursor:pointer;text-align:center;overflow-wrap:anywhere}
+#zona i{font-size:44px;color:var(--cyan)} #zona.encima,#zona:hover{background:#00f0ff1a}
+button,input[type=text]{font:inherit;color:inherit;background:#0b1726;border:1px solid #00f0ff66;border-radius:8px;padding:10px 14px}
+button{cursor:pointer} button:hover:enabled{box-shadow:0 0 12px var(--cyan)} button:disabled{opacity:.4;cursor:default}
+#boton{font-family:'Orbitron',sans-serif;color:var(--cyan)}
+.chips{display:flex;flex-wrap:wrap;gap:8px} .chips button{border-radius:20px;padding:5px 12px}
+#historial{list-style:none;font-family:'Share Tech Mono',monospace;font-size:14px}
+#historial li{padding:6px 10px;border-left:3px solid var(--green);margin-bottom:6px;cursor:pointer;overflow-wrap:anywhere}
+#historial li.mal{border-color:var(--red)}
+#etapas{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+#etapas li{border:1px solid #ffffff26;border-radius:10px;padding:14px 6px;display:flex;flex-direction:column;align-items:center;gap:4px}
+#etapas i{font-size:24px} #etapas em{font-style:normal;font-size:14px;opacity:.8;text-align:center}
+#etapas .activa{border-color:var(--cyan);color:var(--cyan);animation:pulso 1.2s infinite}
+#etapas .ok{border-color:var(--green);color:var(--green)}
+#etapas .duda{border-color:var(--amber);color:var(--amber)}
+#etapas .mal{border-color:var(--red);color:var(--red)}
+.barra{display:flex;justify-content:space-between;align-items:center}
+#salida{white-space:pre-wrap;overflow:auto;max-height:55vh;min-height:220px;padding:16px;border-radius:8px;border-left:4px solid var(--cyan);background:#02060d;line-height:1.5}
+#salida.mal{border-color:var(--red);background:#2a0b14}
+@keyframes pulso{50%{box-shadow:0 0 18px var(--cyan)}}
+@media(max-width:800px){main{grid-template-columns:1fr}header{flex-wrap:wrap}}

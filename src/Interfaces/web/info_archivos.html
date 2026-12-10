@@ -1,14 +1,43 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="es"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>REVAN // Archivos</title>
-<link rel="stylesheet" href="/styles/info_archivos.css"></head><body><main>
-<a href="/">&larr; Volver</a>
-<h1>ARCHIVOS // ANTIVIRUS</h1>
-<label id="zona"><span id="nombre">Arrastra un archivo aquí o haz clic para elegirlo</span>
-<input type="file" id="archivo" hidden></label>
-<input type="text" id="pregunta" placeholder="Pregunta sobre el archivo (vacío = resumen)">
-<button id="boton" disabled>Revisar y analizar</button>
-<div id="salida" hidden></div>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Rajdhani:wght@500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="/styles/info_archivos.css">
+</head><body>
+<header>
+  <div class="reactor"><i class="fa-solid fa-shield-virus"></i></div>
+  <div><h1>CENTRO DE ARCHIVOS</h1><span>DETECCIÓN // ANTIVIRUS // ANÁLISIS</span></div>
+  <a href="/"><i class="fa-solid fa-arrow-left"></i> DASHBOARD</a>
+</header>
+<main>
+  <section class="panel">
+    <label id="zona">
+      <i class="fa-solid fa-cloud-arrow-up"></i>
+      <span id="nombre">Arrastra un archivo o haz clic</span>
+      <small>Máximo 25 MB</small>
+      <input type="file" id="archivo" hidden>
+    </label>
+    <div class="chips">
+      <button data-q="Resume los puntos clave">Resumen</button>
+      <button data-q="Lista las tareas y fechas importantes">Tareas y fechas</button>
+      <button data-q="Explícalo en palabras sencillas">Explícalo fácil</button>
+    </div>
+    <input type="text" id="pregunta" placeholder="O escribe tu pregunta">
+    <button id="boton" disabled><i class="fa-solid fa-magnifying-glass"></i> REVISAR Y ANALIZAR</button>
+    <h2>HISTORIAL DE ESTA SESIÓN</h2>
+    <ul id="historial"></ul>
+  </section>
+  <section class="panel">
+    <ol id="etapas">
+      <li id="e-det"><i class="fa-solid fa-fingerprint"></i><b>Detección</b><em>en espera</em></li>
+      <li id="e-vir"><i class="fa-solid fa-virus-slash"></i><b>Antivirus</b><em>en espera</em></li>
+      <li id="e-ana"><i class="fa-solid fa-brain"></i><b>Análisis</b><em>en espera</em></li>
+    </ol>
+    <div class="barra"><h2>REPORTE</h2><button id="copiar">Copiar</button></div>
+    <div id="salida">Aún no hay archivos analizados.</div>
+  </section>
 </main>
-<script src="/static/info_archivos.js"></script></body></html>
+<script src="/static/info_archivos.js"></script>
+</body></html>
