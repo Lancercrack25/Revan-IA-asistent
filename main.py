@@ -57,7 +57,7 @@ from src.Emails.email_control import (
 from src.Emails.registro_agenda import agendar_evento, consultar_agenda_hoy
 from src.Emails.utils.nlp_date_parser import parsear_fecha_natural
 from src.Sounds.sounds_main import reproducir_sfx
-from src.Sounds.music_detector.detector import identificar_y_abrir_cancion
+from src.Sounds.music_detector.proceso import reconocer_cancion
 from src.Coder_agent.coder_agent import ejecutar_tarea_codigo, procesar_confirmacion_codigo
 from src.Creative_agent.creative_agent import generar_imagen
 
@@ -69,11 +69,14 @@ titulo = "Señor"
 sistema_activo = False
 esta_hablando = False
 lock_estado_habla = threading.Lock()
+lock_ordenes = threading.RLock()  # una orden a la vez (voz y chat web)
+FRASES_EMERGENCIA = ["para todo", "alto total", "detente todo", "cancela todo", "emergencia"]
 ultima_interaccion = 0
 TIEMPO_ATENCION = 18
 
 PALABRAS_CLAVE_ACCION = [
     # --- Módulo de Aplicaciones & Archivos ---
+    "virus", "antivirus", "pdf", "resume", "resumen", "escanea",
     "word", "excel", "documento", "archivo", "carpeta", "crea", "crear",
     "abre", "abrir", "navegador", "brave", "youtube", "video", "busca",
     "juego", "jugar", "monitores", "camara", "mira", "whatsapp", "mensaje",
@@ -362,6 +365,7 @@ def procesar_ciclo_voz():
             sincronizar_estado_esfera("ESPERA", "#0077ff")
             return
         orden_minusculas = orden_sucia.lower().strip()
+        orden_minusculas = re.sub(r"\b(red ?van|reban|revam|reven)\b", "revan", orden_minusculas)
         orden_busqueda = quitar_acentos(orden_minusculas)
         print(f"[Captura]: '{orden_minusculas}'")
         tiempo_actual = time.time()
@@ -408,6 +412,15 @@ def procesar_comando_texto(texto: str):
 
 
 def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
+    texto = quitar_acentos(orden_limpia)
+    if any(frase in texto for frase in FRASES_EMERGENCIA):
+        _ejecutar_orden(orden_limpia, orden_mostrar)  # la emergencia no hace fila
+        return
+    with lock_ordenes:
+        _ejecutar_orden(orden_limpia, orden_mostrar)
+
+
+def _ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
     global cerebro_ia, gemini_ia, voz_ia, ultima_interaccion, esta_hablando
     orden_mostrar = orden_mostrar if orden_mostrar is not None else orden_limpia
     orden_limpia_sin_acentos = quitar_acentos(orden_limpia)
@@ -437,13 +450,15 @@ def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
             _hablar_y_mostrar(f"Sistemas nominales y en línea, {titulo}. ¿En qué puedo ayudarle hoy?")
             return
 
-        palabras_desconexion = ["desconectar", "desconectate", "apagar", "apagate", "cerrar programa", "adios revan", "desconexion"]
-        if any(cmd in orden_limpia_sin_acentos for cmd in palabras_desconexion):
+        palabras_desconexion = [
+            "desconectar", "desconectate", "apagar", "apagate", "apagar sistema", "cerrar programa",
+            "desconexion", "adios", "adios revan",
+        ]
+        if orden_limpia_sin_acentos.strip(" .,!¡?¿") in palabras_desconexion:
             apagar_sistema()
             return
 
-        palabras_kill_switch = ["para todo", "alto total", "detente todo", "cancela todo", "emergencia"]
-        if any(cmd in orden_limpia_sin_acentos for cmd in palabras_kill_switch):
+        if any(cmd in orden_limpia_sin_acentos for cmd in FRASES_EMERGENCIA):
             _hablar_y_mostrar(activar_kill_switch())
             return
 
@@ -494,17 +509,17 @@ def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
             return
 
         # --- 2. MÓDULO RECONOCIMIENTO DE MÚSICA / CANCIONES ---
-        palabras_reconocer_cancion = [
-            "cual es esta cancion", "puedes adivinar esta cancion", "que cancion es esta",
-            "que cancion esta sonando", "adivina esta cancion", "reconoce esta cancion",
-            "como se llama esta cancion", "identifica esta cancion", "que cancion suena",
-        ]
-        if any(cmd in orden_limpia_sin_acentos for cmd in palabras_reconocer_cancion):
+        pide_cancion = re.search(r"\b(cancion|rola)\b", orden_limpia_sin_acentos) and re.search(
+            r"\b(que|cual|como se llama|adivina|reconoce|identifica|suena|sonando|escuchando)\b",
+            orden_limpia_sin_acentos)
+        if pide_cancion:
             reproducir_sfx("modules", "Sonidos")
+            hablar_filler(f"Un momento, {titulo}.")
+            while esta_hablando:  # no grabar la propia voz de REVAN
+                time.sleep(0.1)
             sincronizar_estado_esfera("PROCESANDO", "#ffaa00")
-            hablar_filler(f"Escuchando el audio interno para identificar la canción, {titulo}. Un momento...")
-            respuesta_musica = identificar_y_abrir_cancion()
-            _hablar_y_mostrar(respuesta_musica)
+            _hablar_y_mostrar(reconocer_cancion())
+            ultima_interaccion = 0  # que la letra de la canción no se tome como orden
             return
 
         # --- 3. MÓDULO EMAIL ---
@@ -563,6 +578,11 @@ def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
         if es_redaccion_asistida:
             reproducir_sfx("modules", "emails")
             sincronizar_estado_esfera("PROCESANDO", "#ffaa00")
+            encontrado = re.search(r"[\w.+-]+@[\w-]+(\.[\w-]+)+", orden_limpia)
+            if not encontrado:
+                _hablar_y_mostrar("Señor, indíqueme la dirección de correo del destinatario.")
+                return
+            destinatario = encontrado.group(0)
             prompt_redaccion = (
                 f"Redacta un correo profesional basado en esta solicitud del usuario: '{orden_limpia}'. "
                 f"Devuelve únicamente el asunto y el cuerpo del mensaje bien formateados."
@@ -572,10 +592,6 @@ def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
                 if cerebro_ia
                 else "No fue posible generar la redacción automáticamente."
             )
-            destinatario = "correo_por_defecto@ejemplo.com"
-            if " a " in orden_limpia:
-                partes = orden_limpia.split(" a ", 1)
-                destinatario = partes[1].split()[0].strip()
             respuesta_preparada = preparar_borrador_correo(destinatario, "Notificación Generada por REVAN", cuerpo_generado)
             _hablar_y_mostrar(respuesta_preparada)
             return
@@ -660,19 +676,15 @@ def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
             "manda un whatsapp", "envia un whatsapp", "mandale un whatsapp",
             "enviale un whatsapp", "envia un mensaje", "manda un mensaje",
         ]
-        es_confirmacion = any(cmd in orden_limpia_sin_acentos for cmd in [
-            "confirma", "confirmar", "confirmalo", "envialo", "mandalo",
-            "si envialo", "si mandala", "procede", "adelante", "ejecuta",
-            "ejecutalo", "hazlo", "dale",
-        ])
-        es_cancelacion = any(cmd in orden_limpia_sin_acentos for cmd in [
-            "cancela", "cancelar", "cancelalo", "aborta", "abortar",
+        frase = orden_limpia_sin_acentos.strip(" .,!¡?¿").replace(",", "")
+        es_confirmacion = frase in [
+            "si", "confirma", "confirmar", "confirmalo", "confirmo", "envialo", "mandalo",
+            "si envialo", "si mandalo", "procede", "adelante", "ejecutalo", "hazlo", "dale",
+        ]
+        es_cancelacion = frase in [
+            "no", "cancela", "cancelar", "cancelalo", "aborta", "abortar",
             "no lo envies", "detente", "mejor no",
-        ])
-
-        if len(orden_limpia_sin_acentos.split()) > 4:
-            es_confirmacion = False
-            es_cancelacion = False
+        ]
 
         if es_confirmacion or es_cancelacion:
             resultado_codigo = procesar_confirmacion_codigo(orden_limpia)
@@ -791,17 +803,12 @@ def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
         es_marcar_conocidos = "marca" in orden_limpia_sin_acentos and (
             "conocido" in orden_limpia_sin_acentos or "conocidos" in orden_limpia_sin_acentos
         )
-        es_consulta_red = (
-            not (
-                es_consulta_velocidad
-                or es_consulta_latencia
-                or es_consulta_intrusos
-                or es_marcar_conocidos
-                or es_escaneo_puertos
-                or es_ping_terminal
-            )
-            and ("red" in palabras_lista or "ip" in palabras_lista or any(p in orden_limpia_sin_acentos for p in ["internet", "conexion"]))
-        )
+        es_consulta_red = not (
+            es_consulta_velocidad or es_consulta_latencia or es_consulta_intrusos
+            or es_marcar_conocidos or es_escaneo_puertos or es_ping_terminal
+        ) and bool(re.search(
+            r"\b(mi ip|ip local|ip publica|direccion ip|mi red|mi conexion|(analiza|estado de) (la )?red)\b",
+            orden_limpia_sin_acentos))
 
         if es_consulta_velocidad:
             reproducir_sfx("modules", "redes")
@@ -894,20 +901,10 @@ def ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
                     print(f"[NimClient Error]: {err_nim}")
         else:
             print("[Enrutador]: Intención -> CONVERSACIÓN FLUIDA")
-            if gemini_ia:
-                try:
-                    res_gemini = gemini_ia.generar_respuesta(orden_limpia)
-                    if res_gemini and "percance" not in res_gemini.lower() and "429" not in res_gemini:
-                        respuesta_final = res_gemini
-                except Exception as err_gemini:
-                    print(f"[Gemini Error / Quota Exhausted]: {err_gemini}")
-
-            if not respuesta_final or not respuesta_final.strip():
-                print("[Enrutador]: Gemini no disponible. Derivando a Cerebro NVIDIA NIM...")
-                try:
-                    respuesta_final = cerebro_ia.generar_respuesta(orden_limpia)
-                except Exception as err_nim:
-                    print(f"[NimClient Error]: {err_nim}")
+            try:
+                respuesta_final = cerebro_ia.generar_respuesta(orden_limpia)
+            except Exception as err_nim:
+                print(f"[NimClient Error]: {err_nim}")
 
         if not respuesta_final or not respuesta_final.strip():
             respuesta_final = f"Sistemas de lenguaje momentáneamente saturados, {titulo}. Por favor reintente en unos segundos."
