@@ -76,6 +76,12 @@ def servir_html_modulo(nombre_archivo: str):
     )
 
 
+# --- MÓDULO ARCHIVOS: página /modulos/archivos y API /api/archivos ---
+from src.Archivos import router as router_archivos
+
+app.include_router(router_archivos)
+
+
 class SolicitudDestinoMundo(BaseModel):
     lugar: str
     pais_o_zona: str = ""
@@ -330,7 +336,6 @@ async def enviar_respuesta_coder(texto: str):
         except Exception:
             conexiones_activas.discard(ws)
 
-
 async def enviar_respuesta_creative(texto: str):
     """Envía el resultado del Creative Agent de vuelta al canvas de /creative."""
     if not conexiones_activas:
@@ -341,7 +346,6 @@ async def enviar_respuesta_creative(texto: str):
             await ws.send_text(paquete)
         except Exception:
             conexiones_activas.discard(ws)
-
 
 async def actualizar_rendimiento(datos: dict):
     """Envía el snapshot de rendimiento (hardware/agentes/módulos) al dashboard."""
@@ -354,7 +358,6 @@ async def actualizar_rendimiento(datos: dict):
         except Exception:
             conexiones_activas.discard(ws)
 
-
 async def mostrar_destino_mundo(datos: dict):
     """Envía las coordenadas y vista previa del módulo World Explorer al dashboard."""
     if not conexiones_activas:
@@ -365,7 +368,6 @@ async def mostrar_destino_mundo(datos: dict):
             await ws.send_text(paquete)
         except Exception:
             conexiones_activas.discard(ws)
-
 
 async def cambiar_verdadera_forma_esfera(activar: bool, imagen_url: str = "/static/revan_true_form.png"):
     if not conexiones_activas:
@@ -380,18 +382,15 @@ async def cambiar_verdadera_forma_esfera(activar: bool, imagen_url: str = "/stat
         except Exception:
             conexiones_activas.discard(ws)
 
-
 def transmitir_desde_hilo_externo(estado: str, color_hex: str):
     global loop_real_servidor
     if loop_real_servidor and loop_real_servidor.is_running():
         asyncio.run_coroutine_threadsafe(cambiar_estado_esfera(estado, color_hex), loop_real_servidor)
 
-
 def transmitir_manipulacion_desde_hilo_externo(rot_x: float, rot_y: float, escala: float = 1.0):
     global loop_real_servidor
     if loop_real_servidor and loop_real_servidor.is_running():
         asyncio.run_coroutine_threadsafe(actualizar_manipulacion_esfera(rot_x, rot_y, escala), loop_real_servidor)
-
 
 def transmitir_chat_desde_hilo_externo(rol: str, texto: str):
     """Puente multihilo para enviar respuestas de los agentes hacia la interfaz web."""
@@ -399,36 +398,30 @@ def transmitir_chat_desde_hilo_externo(rol: str, texto: str):
     if loop_real_servidor and loop_real_servidor.is_running():
         asyncio.run_coroutine_threadsafe(actualizar_chat_dashboard(rol, texto), loop_real_servidor)
 
-
 def transmitir_respuesta_coder_desde_hilo_externo(texto: str):
     global loop_real_servidor
     if loop_real_servidor and loop_real_servidor.is_running():
         asyncio.run_coroutine_threadsafe(enviar_respuesta_coder(texto), loop_real_servidor)
-
 
 def transmitir_respuesta_creative_desde_hilo_externo(texto: str):
     global loop_real_servidor
     if loop_real_servidor and loop_real_servidor.is_running():
         asyncio.run_coroutine_threadsafe(enviar_respuesta_creative(texto), loop_real_servidor)
 
-
 def transmitir_rendimiento_desde_hilo_externo(datos: dict):
     global loop_real_servidor
     if loop_real_servidor and loop_real_servidor.is_running():
         asyncio.run_coroutine_threadsafe(actualizar_rendimiento(datos), loop_real_servidor)
-
 
 def transmitir_destino_mundo_desde_hilo_externo(datos: dict):
     global loop_real_servidor
     if loop_real_servidor and loop_real_servidor.is_running():
         asyncio.run_coroutine_threadsafe(mostrar_destino_mundo(datos), loop_real_servidor)
 
-
 def transmitir_verdadera_forma_desde_hilo_externo(activar: bool = True, imagen_url: str = "/static/revan_true_form.png"):
     global loop_real_servidor
     if loop_real_servidor and loop_real_servidor.is_running():
         asyncio.run_coroutine_threadsafe(cambiar_verdadera_forma_esfera(activar, imagen_url), loop_real_servidor)
-
 
 def iniciar_servidor_ui():
     config = uvicorn.Config(app=app, host="127.0.0.1", port=8000, log_level="warning")
