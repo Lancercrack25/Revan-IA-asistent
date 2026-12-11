@@ -104,7 +104,8 @@ function notificar(texto) {
 
 // --- ESCENA HOLOGRÁFICA THREE.JS ---
 const escena = new THREE.Scene();
-escena.fog = new THREE.FogExp2(0x03070d, 0.00115);
+escena.background = new THREE.Color(0x0b0a0e);
+escena.fog = new THREE.FogExp2(0x0b0a0e, 0.00115);
 
 const camara = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 1, 20000);
 const dibujo = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
@@ -123,39 +124,39 @@ let camAnimando = false;
 camara.position.copy(camTargetPos);
 orbita.target.copy(camTargetLook);
 
-// Iluminación de 3 puntos + luz dinámica de forja
-escena.add(new THREE.HemisphereLight(0xdff8ff, 0x091d30, 0.95));
+// Iluminación de estudio cálido-frío + luz dinámica de forja
+escena.add(new THREE.HemisphereLight(0xf6efe6, 0x1a1626, 1.0));
 
-const luzPrincipal = new THREE.DirectionalLight(0xffffff, 0.85);
+const luzPrincipal = new THREE.DirectionalLight(0xfff5e8, 0.9);
 luzPrincipal.position.set(240, 380, 220);
 escena.add(luzPrincipal);
 
-const luzBorde = new THREE.PointLight(0x00f0ff, 1.1, 900);
+const luzBorde = new THREE.PointLight(0x7c83ff, 1.25, 900);
 luzBorde.position.set(-220, 180, -220);
 escena.add(luzBorde);
 
-const luzForja = new THREE.PointLight(0xff8a00, 0, 600);
+const luzForja = new THREE.PointLight(0xe8a864, 0, 650);
 luzForja.position.set(0, 120, 0);
 escena.add(luzForja);
 
-// Mesa holográfica: doble retícula + anillo perimetral
-const gridMayor = new THREE.GridHelper(640, 32, 0x00f0ff, 0x092f40);
+// Mesa de trabajo: doble retícula cobre/iris + anillo perimetral
+const gridMayor = new THREE.GridHelper(640, 32, 0xe8a864, 0x1e1c29);
 gridMayor.material.transparent = true;
 gridMayor.material.opacity = 0.55;
 escena.add(gridMayor);
 
-const gridFino = new THREE.GridHelper(200, 20, 0x00f0ff, 0x0d475e);
+const gridFino = new THREE.GridHelper(200, 20, 0x7c83ff, 0x262336);
 gridFino.position.y = 0.15;
 gridFino.material.transparent = true;
-gridFino.material.opacity = 0.4;
+gridFino.material.opacity = 0.42;
 escena.add(gridFino);
 
 const anilloGeo = new THREE.RingGeometry(245, 247.5, 96);
 anilloGeo.rotateX(-Math.PI / 2);
 const anilloMat = new THREE.MeshBasicMaterial({
-  color: 0x00f0ff,
+  color: 0xe8a864,
   transparent: true,
-  opacity: 0.25,
+  opacity: 0.28,
   side: THREE.DoubleSide,
 });
 escena.add(new THREE.Mesh(anilloGeo, anilloMat));
@@ -164,7 +165,7 @@ escena.add(new THREE.Mesh(anilloGeo, anilloMat));
 const scanGeo = new THREE.RingGeometry(1, 130, 64);
 scanGeo.rotateX(-Math.PI / 2);
 const scanMat = new THREE.MeshBasicMaterial({
-  color: 0x00f0ff,
+  color: 0x7c83ff,
   transparent: true,
   opacity: 0,
   side: THREE.DoubleSide,
@@ -193,6 +194,14 @@ function geometria(p) {
   if (p.tipo === "cilindro") return new THREE.CylinderGeometry(x / 2, x / 2, y, 48);
   if (p.tipo === "cono") return new THREE.ConeGeometry(x / 2, y, 48);
   return new THREE.SphereGeometry(x / 2, 40, 24);
+}
+
+function resolverColorPieza(colorCrudo) {
+  // Si el backend devuelve el cian heredado por defecto, lo eleva a cobre anodizado
+  if (!colorCrudo || colorCrudo.toLowerCase() === "#00f0ff") {
+    return "#e8a864";
+  }
+  return colorCrudo;
 }
 
 function actualizarTelemetria(diseno) {
@@ -249,19 +258,20 @@ function pintar(diseno, encuadrar = true, animarForja = false) {
   }
 
   diseno.piezas.forEach((p, idx) => {
+    p.color = resolverColorPieza(p.color);
     const forma = geometria(p);
     const material = new THREE.MeshStandardMaterial({
       color: p.color,
-      roughness: 0.32,
-      metalness: 0.25,
+      roughness: 0.3,
+      metalness: 0.32,
       transparent: true,
-      opacity: 0.82,
+      opacity: 0.86,
     });
 
     const malla = new THREE.Mesh(forma, material);
     const bordes = new THREE.LineSegments(
       new THREE.EdgesGeometry(forma),
-      new THREE.LineBasicMaterial({ color: 0xcffaff, transparent: true, opacity: 0.72 })
+      new THREE.LineBasicMaterial({ color: 0xf5e6d3, transparent: true, opacity: 0.65 })
     );
     malla.add(bordes);
 
@@ -293,7 +303,6 @@ function pintar(diseno, encuadrar = true, animarForja = false) {
     springAnimate("#piezas li", { opacity: [0, 1], x: [14, 0] }, { stagger: 0.035 });
   }
 
-  // Calcular bounding box con escala final (1) antes de animar
   const escalasGuardadas = modelo.children.map((m) => m.scale.clone());
   modelo.children.forEach((m) => m.scale.setScalar(1));
 
@@ -309,7 +318,7 @@ function pintar(diseno, encuadrar = true, animarForja = false) {
 
   if (animarForja) {
     scanProgreso = 0;
-    luzForja.intensity = 2.6;
+    luzForja.intensity = 2.8;
   }
 
   if (encuadrar) {
@@ -326,7 +335,7 @@ async function forjar() {
   $("crearTexto").textContent = "FORJANDO...";
   $("statusLed").classList.add("forging");
   $("titulo").textContent = "Forjando geometría...";
-  luzForja.intensity = 1.8;
+  luzForja.intensity = 2.0;
 
   try {
     const r = await fetch("/api/taller", {
@@ -361,8 +370,8 @@ function elegir(i) {
 
   [...$("piezas").children].forEach((li, n) => li.classList.toggle("activa", n === i));
   modelo.children.forEach((m, n) => {
-    m.material.emissive.set(n === i ? 0x164e63 : 0x000000);
-    m.children[0].material.color.set(n === i ? 0xffffff : 0xcffaff);
+    m.material.emissive.set(n === i ? 0x4a3118 : 0x000000);
+    m.children[0].material.color.set(n === i ? 0xe8a864 : 0xf5e6d3);
   });
 
   const editor = $("editor");
@@ -573,12 +582,10 @@ const reloj = new THREE.Clock();
   requestAnimationFrame(animar);
   const dt = Math.min(reloj.getDelta(), 0.05);
 
-  // Interpolación de despiece
   separado += (meta - separado) * 0.09;
   modelo.children.forEach((m) => {
     m.position.copy(m.userData.base).multiplyScalar(1 + separado * 0.85);
 
-    // Animación spring de materialización de cada pieza
     if (m.userData.spawnProgress < 1) {
       if (m.userData.spawnDelay > 0) {
         m.userData.spawnDelay -= dt;
@@ -592,7 +599,6 @@ const reloj = new THREE.Clock();
     }
   });
 
-  // Barrido láser holográfico al forjar
   if (scanProgreso < 1) {
     scanProgreso = Math.min(1, scanProgreso + dt * 1.15);
     planoEscaneo.position.set(centroModelo.x, scanProgreso * scanAlturaMax, centroModelo.z);
@@ -601,12 +607,10 @@ const reloj = new THREE.Clock();
     planoEscaneo.material.opacity = 0;
   }
 
-  // Atenuación suave de luz de forja
   if (luzForja.intensity > 0.01 && !$("crear").disabled) {
     luzForja.intensity *= 0.94;
   }
 
-  // Movimiento suave de cámara hacia vista elegida
   if (camAnimando) {
     camara.position.lerp(camTargetPos, 0.08);
     orbita.target.lerp(camTargetLook, 0.08);

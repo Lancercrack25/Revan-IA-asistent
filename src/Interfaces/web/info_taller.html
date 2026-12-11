@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Orbitron:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles/info_taller.css?v=2" />
+  <link rel="stylesheet" href="/styles/info_taller.css?v=3" />
 </head>
 <body>
   <!-- LIENZO 3D A PANTALLA COMPLETA -->
@@ -69,12 +69,12 @@
   <!-- GUÍA CENTRAL CUANDO LA MESA ESTÁ VACÍA -->
   <div class="empty-reticle" id="emptyReticle">
     <div class="reticle-ring"></div>
-    <div class="reticle-label">MESA HOLOGRÁFICA LISTA</div>
-    <div class="reticle-sub">Describe un objeto abajo o elige una plantilla rápida para forjarlo en 3D</div>
+    <div class="reticle-label">MESA DE FORJA LISTA</div>
+    <div class="reticle-sub">Describe un objeto abajo o elige una plantilla rápida para modelarlo en 3D</div>
     <div class="quick-prompts">
       <button type="button" class="quick-chip" data-tactile data-orden="Un soporte ergonómico inclinado para celular con base ancha">Soporte celular</button>
       <button type="button" class="quick-chip" data-tactile data-orden="Un cohete espacial estilizado con 4 aletas y base de lanzamiento">Cohete espacial</button>
-      <button type="button" class="quick-chip" data-tactile data-orden="Una torreta robótica futurista sobre pedestal circular">Torreta sci-fi</button>
+      <button type="button" class="quick-chip" data-tactile data-orden="Una torreta robótica futurista sobre pedestal circular">Torreta orbital</button>
       <button type="button" class="quick-chip" data-tactile data-orden="Un organizador de escritorio modular con portalápices cilíndrico y bandeja">Organizador</button>
     </div>
   </div>
@@ -122,13 +122,13 @@
       </div>
 
       <div class="color-row">
-        <span class="field-label">MATERIAL</span>
+        <span class="field-label">ACABADO</span>
         <div class="swatches" id="colorSwatches">
-          <button type="button" class="swatch" data-color="#00f0ff" style="--c:#00f0ff" title="Cian Holograma"></button>
-          <button type="button" class="swatch" data-color="#ff7b00" style="--c:#ff7b00" title="Naranja Forja"></button>
-          <button type="button" class="swatch" data-color="#10b981" style="--c:#10b981" title="Esmeralda"></button>
-          <button type="button" class="swatch" data-color="#a855f7" style="--c:#a855f7" title="Plasma Violeta"></button>
-          <button type="button" class="swatch" data-color="#e2e8f0" style="--c:#e2e8f0" title="Titanio"></button>
+          <button type="button" class="swatch" data-color="#e8a864" style="--c:#e8a864" title="Cobre Anodizado"></button>
+          <button type="button" class="swatch" data-color="#7c83ff" style="--c:#7c83ff" title="Iris Eléctrico"></button>
+          <button type="button" class="swatch" data-color="#ff5a4f" style="--c:#ff5a4f" title="Bermellón Óxido"></button>
+          <button type="button" class="swatch" data-color="#34d399" style="--c:#34d399" title="Menta Mineral"></button>
+          <button type="button" class="swatch" data-color="#f3efe6" style="--c:#f3efe6" title="Titanio Alabastro"></button>
           <input data-k="color" type="color" class="color-picker" title="Color personalizado" />
         </div>
       </div>
@@ -169,6 +169,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-  <script type="module" src="/static/info_taller.js?v=2"></script>
+  <script type="module" src="/static/info_taller.js?v=3"></script>
 </body>
 </html>

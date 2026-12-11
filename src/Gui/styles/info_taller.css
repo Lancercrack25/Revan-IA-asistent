@@ -1,18 +1,20 @@
 :root {
-  --bg-void: #03070d;
-  --glass-bg: rgba(6, 15, 24, 0.82);
-  --glass-card: rgba(9, 22, 34, 0.9);
-  --cyan: #00f0ff;
-  --cyan-soft: rgba(0, 240, 255, 0.14);
-  --cyan-border: rgba(0, 240, 255, 0.28);
-  --cyan-glow: 0 0 22px rgba(0, 240, 255, 0.28);
-  --forge: #ff8a00;
-  --forge-soft: rgba(255, 138, 0, 0.16);
-  --emerald: #10b981;
-  --danger: #ef4444;
-  --text-main: #e6f6fc;
-  --text-muted: #7f9ead;
-  --text-dim: #486473;
+  --bg-void: #0b0a0e;
+  --glass-bg: rgba(18, 17, 24, 0.84);
+  --glass-card: rgba(23, 21, 31, 0.92);
+  --copper: #e8a864;
+  --copper-bright: #f5c389;
+  --copper-soft: rgba(232, 168, 100, 0.16);
+  --copper-border: rgba(232, 168, 100, 0.3);
+  --copper-glow: 0 0 24px rgba(232, 168, 100, 0.28);
+  --iris: #7c83ff;
+  --iris-soft: rgba(124, 131, 255, 0.16);
+  --iris-border: rgba(124, 131, 255, 0.32);
+  --mint: #34d399;
+  --vermilion: #ff5a4f;
+  --text-main: #f3efe6;
+  --text-muted: #9e99a8;
+  --text-dim: #5e596b;
   --radius-lg: 14px;
   --radius-md: 10px;
   --radius-sm: 7px;
@@ -55,8 +57,8 @@ body {
   pointer-events: none;
   z-index: 1;
   background:
-    radial-gradient(circle at 50% 45%, transparent 48%, rgba(2, 5, 10, 0.72) 100%),
-    linear-gradient(180deg, rgba(2, 6, 12, 0.55) 0%, transparent 16%, transparent 80%, rgba(2, 6, 12, 0.78) 100%);
+    radial-gradient(circle at 50% 45%, transparent 48%, rgba(7, 6, 10, 0.74) 100%),
+    linear-gradient(180deg, rgba(9, 8, 13, 0.6) 0%, transparent 16%, transparent 80%, rgba(9, 8, 13, 0.8) 100%);
 }
 
 /* --- HEADER HUD --- */
@@ -87,10 +89,10 @@ body {
   gap: 8px;
   padding: 10px 15px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--cyan-border);
+  border: 1px solid var(--copper-border);
   background: var(--glass-bg);
   backdrop-filter: blur(12px);
-  color: var(--cyan);
+  color: var(--copper-bright);
   text-decoration: none;
   font-family: 'JetBrains Mono', monospace;
   font-size: 0.76rem;
@@ -100,9 +102,9 @@ body {
 }
 
 .btn-back:hover {
-  border-color: var(--cyan);
-  background: rgba(0, 240, 255, 0.14);
-  box-shadow: var(--cyan-glow);
+  border-color: var(--copper);
+  background: var(--copper-soft);
+  box-shadow: var(--copper-glow);
 }
 
 .brand-block {
@@ -111,7 +113,7 @@ body {
   gap: 12px;
   padding: 8px 16px 8px 10px;
   border-radius: var(--radius-md);
-  border: 1px solid rgba(0, 240, 255, 0.2);
+  border: 1px solid rgba(232, 168, 100, 0.22);
   background: var(--glass-bg);
   backdrop-filter: blur(12px);
 }
@@ -120,20 +122,20 @@ body {
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  border: 1.5px solid var(--cyan);
-  background: radial-gradient(circle, rgba(0, 240, 255, 0.2), rgba(0, 240, 255, 0.03));
-  color: var(--cyan);
+  border: 1.5px solid var(--copper);
+  background: radial-gradient(circle, rgba(232, 168, 100, 0.22), rgba(124, 131, 255, 0.06));
+  color: var(--copper-bright);
   display: grid;
   place-items: center;
   position: relative;
-  box-shadow: 0 0 16px rgba(0, 240, 255, 0.25);
+  box-shadow: 0 0 18px rgba(232, 168, 100, 0.25);
 }
 
 .forge-ring {
   position: absolute;
   inset: -4px;
   border-radius: 50%;
-  border: 1px dashed rgba(0, 240, 255, 0.45);
+  border: 1px dashed rgba(124, 131, 255, 0.55);
   animation: spinRing 16s linear infinite;
 }
 
@@ -152,8 +154,8 @@ h1 {
   font-size: 1.08rem;
   font-weight: 800;
   letter-spacing: 0.14em;
-  color: var(--cyan);
-  text-shadow: 0 0 14px rgba(0, 240, 255, 0.45);
+  color: var(--text-main);
+  text-shadow: 0 0 18px rgba(232, 168, 100, 0.35);
 }
 
 .badge-3d {
@@ -161,9 +163,9 @@ h1 {
   font-size: 0.62rem;
   padding: 2px 6px;
   border-radius: 4px;
-  border: 1px solid rgba(0, 240, 255, 0.3);
-  background: rgba(0, 240, 255, 0.1);
-  color: var(--cyan);
+  border: 1px solid var(--iris-border);
+  background: var(--iris-soft);
+  color: #b4b8ff;
 }
 
 .project-status {
@@ -180,13 +182,13 @@ h1 {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--emerald);
-  box-shadow: 0 0 8px var(--emerald);
+  background: var(--mint);
+  box-shadow: 0 0 8px var(--mint);
 }
 
 .status-led.forging {
-  background: var(--forge);
-  box-shadow: 0 0 12px var(--forge);
+  background: var(--copper);
+  box-shadow: 0 0 12px var(--copper);
   animation: blinkLed 0.6s ease-in-out infinite;
 }
 
@@ -201,12 +203,12 @@ h1 {
   gap: 9px;
   padding: 9px 14px;
   border-radius: var(--radius-sm);
-  border: 1px solid rgba(0, 240, 255, 0.2);
+  border: 1px solid rgba(124, 131, 255, 0.24);
   background: var(--glass-bg);
   backdrop-filter: blur(12px);
   font-family: 'JetBrains Mono', monospace;
   font-size: 0.72rem;
-  color: var(--text-muted);
+  color: #c7c3d4;
 }
 
 .telemetry-pill .sep {
@@ -219,7 +221,7 @@ h1 {
   gap: 4px;
   padding: 4px;
   border-radius: var(--radius-sm);
-  border: 1px solid rgba(0, 240, 255, 0.22);
+  border: 1px solid rgba(232, 168, 100, 0.24);
   background: var(--glass-bg);
   backdrop-filter: blur(12px);
 }
@@ -240,13 +242,13 @@ h1 {
 
 .cam-btn:hover {
   color: var(--text-main);
-  background: rgba(0, 240, 255, 0.08);
+  background: rgba(232, 168, 100, 0.1);
 }
 
 .cam-btn.active {
-  color: var(--cyan);
-  background: rgba(0, 240, 255, 0.16);
-  border-color: rgba(0, 240, 255, 0.38);
+  color: var(--copper-bright);
+  background: rgba(232, 168, 100, 0.18);
+  border-color: rgba(232, 168, 100, 0.42);
 }
 
 /* --- TOAST --- */
@@ -261,21 +263,21 @@ h1 {
   gap: 9px;
   padding: 8px 16px;
   border-radius: 999px;
-  border: 1px solid var(--cyan);
-  background: rgba(5, 16, 26, 0.94);
+  border: 1px solid var(--copper);
+  background: rgba(20, 18, 28, 0.95);
   backdrop-filter: blur(12px);
-  box-shadow: var(--cyan-glow);
+  box-shadow: var(--copper-glow);
   font-family: 'JetBrains Mono', monospace;
   font-size: 0.76rem;
-  color: var(--cyan);
+  color: var(--copper-bright);
 }
 
 .toast-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--cyan);
-  box-shadow: 0 0 8px var(--cyan);
+  background: var(--copper);
+  box-shadow: 0 0 8px var(--copper);
 }
 
 /* --- RETÍCULA CENTRAL DE MESA VACÍA --- */
@@ -299,8 +301,8 @@ h1 {
   width: 58px;
   height: 58px;
   border-radius: 50%;
-  border: 1px dashed rgba(0, 240, 255, 0.35);
-  background: radial-gradient(circle, rgba(0, 240, 255, 0.12), transparent 70%);
+  border: 1px dashed rgba(232, 168, 100, 0.42);
+  background: radial-gradient(circle, rgba(124, 131, 255, 0.16), transparent 70%);
   animation: spinRing 20s linear infinite;
 }
 
@@ -309,8 +311,8 @@ h1 {
   font-size: 0.85rem;
   font-weight: 700;
   letter-spacing: 0.16em;
-  color: var(--cyan);
-  text-shadow: 0 0 14px rgba(0, 240, 255, 0.4);
+  color: var(--copper-bright);
+  text-shadow: 0 0 16px rgba(232, 168, 100, 0.35);
 }
 
 .reticle-sub {
@@ -330,8 +332,8 @@ h1 {
 .quick-chip {
   padding: 7px 13px;
   border-radius: 999px;
-  border: 1px solid rgba(0, 240, 255, 0.28);
-  background: rgba(6, 16, 26, 0.82);
+  border: 1px solid rgba(124, 131, 255, 0.3);
+  background: rgba(18, 17, 25, 0.85);
   backdrop-filter: blur(8px);
   color: var(--text-main);
   font-family: 'Inter', sans-serif;
@@ -341,10 +343,10 @@ h1 {
 }
 
 .quick-chip:hover {
-  border-color: var(--cyan);
-  color: var(--cyan);
-  background: rgba(0, 240, 255, 0.14);
-  box-shadow: 0 0 16px rgba(0, 240, 255, 0.2);
+  border-color: var(--copper);
+  color: var(--copper-bright);
+  background: var(--copper-soft);
+  box-shadow: 0 0 18px rgba(232, 168, 100, 0.22);
 }
 
 /* --- INSPECTOR LATERAL DERECHO --- */
@@ -373,7 +375,7 @@ h1 {
   justify-content: space-between;
   padding: 10px 14px;
   border-radius: var(--radius-md);
-  border: 1px solid var(--cyan-border);
+  border: 1px solid var(--copper-border);
   background: var(--glass-bg);
   backdrop-filter: blur(12px);
 }
@@ -383,7 +385,7 @@ h1 {
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.14em;
-  color: var(--cyan);
+  color: var(--copper-bright);
 }
 
 .piece-counter {
@@ -391,8 +393,8 @@ h1 {
   font-size: 0.72rem;
   padding: 2px 8px;
   border-radius: 99px;
-  background: rgba(0, 240, 255, 0.12);
-  color: var(--cyan);
+  background: var(--iris-soft);
+  color: #b4b8ff;
 }
 
 .piece-list {
@@ -416,8 +418,8 @@ h1 {
   gap: 8px;
   padding: 9px 12px;
   border-radius: var(--radius-sm);
-  border: 1px solid rgba(0, 240, 255, 0.18);
-  border-left: 3px solid var(--piece-color, var(--cyan));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 3px solid var(--piece-color, var(--copper));
   background: var(--glass-bg);
   backdrop-filter: blur(10px);
   font-size: 0.8rem;
@@ -426,14 +428,14 @@ h1 {
 }
 
 .piece-list li:hover {
-  border-color: var(--cyan);
-  background: rgba(0, 240, 255, 0.1);
+  border-color: var(--copper-border);
+  background: rgba(232, 168, 100, 0.1);
 }
 
 .piece-list li.activa {
-  border-color: var(--cyan);
-  background: rgba(0, 240, 255, 0.18);
-  box-shadow: 0 0 16px rgba(0, 240, 255, 0.18);
+  border-color: var(--copper);
+  background: rgba(232, 168, 100, 0.18);
+  box-shadow: 0 0 16px rgba(232, 168, 100, 0.18);
 }
 
 .piece-item-name {
@@ -454,11 +456,11 @@ h1 {
 /* Editor de propiedades */
 .editor-card {
   background: var(--glass-card);
-  border: 1px solid var(--cyan-border);
+  border: 1px solid var(--copper-border);
   border-radius: var(--radius-md);
   padding: 13px;
   backdrop-filter: blur(14px);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -473,7 +475,7 @@ h1 {
 .selected-tag {
   font-family: 'JetBrains Mono', monospace;
   font-size: 0.7rem;
-  color: var(--text-muted);
+  color: #b4b8ff;
 }
 
 .field-group {
@@ -501,16 +503,16 @@ h1 {
   gap: 4px;
   padding: 4px 6px;
   border-radius: 6px;
-  border: 1px solid rgba(0, 240, 255, 0.22);
-  background: rgba(3, 9, 15, 0.9);
+  border: 1px solid rgba(124, 131, 255, 0.25);
+  background: rgba(11, 10, 15, 0.92);
   font-family: 'JetBrains Mono', monospace;
   font-size: 0.68rem;
-  color: var(--cyan);
+  color: var(--copper-bright);
 }
 
 .axis-input:focus-within {
-  border-color: var(--cyan);
-  box-shadow: 0 0 0 2px rgba(0, 240, 255, 0.14);
+  border-color: var(--copper);
+  box-shadow: 0 0 0 2px rgba(232, 168, 100, 0.16);
 }
 
 .axis-input input {
@@ -556,7 +558,7 @@ h1 {
   width: 24px;
   height: 22px;
   padding: 0;
-  border: 1px solid rgba(0, 240, 255, 0.35);
+  border: 1px solid var(--copper-border);
   border-radius: 5px;
   background: transparent;
   cursor: pointer;
@@ -566,9 +568,9 @@ h1 {
   width: 100%;
   padding: 8px 10px;
   border-radius: 6px;
-  border: 1px solid rgba(239, 68, 68, 0.45);
-  background: rgba(239, 68, 68, 0.12);
-  color: #fca5a5;
+  border: 1px solid rgba(255, 90, 79, 0.45);
+  background: rgba(255, 90, 79, 0.12);
+  color: #ffb4ae;
   font-family: 'Orbitron', sans-serif;
   font-size: 0.68rem;
   font-weight: 700;
@@ -578,8 +580,8 @@ h1 {
 }
 
 .btn-danger:hover {
-  background: rgba(239, 68, 68, 0.24);
-  border-color: var(--danger);
+  background: rgba(255, 90, 79, 0.25);
+  border-color: var(--vermilion);
   color: #ffffff;
 }
 
@@ -595,10 +597,10 @@ h1 {
   gap: 10px;
   padding: 8px;
   border-radius: var(--radius-lg);
-  border: 1px solid var(--cyan-border);
+  border: 1px solid var(--copper-border);
   background: var(--glass-bg);
   backdrop-filter: blur(14px);
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(0, 240, 255, 0.1);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(232, 168, 100, 0.12);
 }
 
 .prompt-box {
@@ -609,21 +611,21 @@ h1 {
   gap: 8px;
   padding: 4px 4px 4px 12px;
   border-radius: var(--radius-md);
-  border: 1px solid rgba(0, 240, 255, 0.22);
-  background: rgba(3, 9, 15, 0.92);
+  border: 1px solid rgba(124, 131, 255, 0.25);
+  background: rgba(11, 10, 15, 0.94);
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .prompt-box:focus-within {
-  border-color: var(--cyan);
-  box-shadow: 0 0 0 3px rgba(0, 240, 255, 0.12);
+  border-color: var(--copper);
+  box-shadow: 0 0 0 3px rgba(232, 168, 100, 0.14);
 }
 
 .prompt-prefix {
   font-family: 'JetBrains Mono', monospace;
   font-size: 0.82rem;
   font-weight: 600;
-  color: var(--cyan);
+  color: var(--copper);
 }
 
 .prompt-box input {
@@ -645,9 +647,9 @@ h1 {
 .btn-forge {
   padding: 10px 20px;
   border-radius: 8px;
-  border: 1px solid var(--cyan);
-  background: linear-gradient(135deg, rgba(0, 240, 255, 0.28), rgba(0, 184, 212, 0.16));
-  color: var(--cyan);
+  border: 1px solid var(--copper);
+  background: linear-gradient(135deg, rgba(232, 168, 100, 0.34), rgba(186, 118, 52, 0.22));
+  color: var(--text-main);
   font-family: 'Orbitron', sans-serif;
   font-size: 0.76rem;
   font-weight: 800;
@@ -655,14 +657,14 @@ h1 {
   cursor: pointer;
   position: relative;
   overflow: hidden;
-  box-shadow: 0 0 18px rgba(0, 240, 255, 0.24);
+  box-shadow: 0 0 20px rgba(232, 168, 100, 0.26);
   transition: all 0.2s ease;
 }
 
 .forge-sheen {
   position: absolute;
   inset: 0;
-  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.35) 50%, transparent 70%);
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 245, 230, 0.38) 50%, transparent 70%);
   transform: translateX(-120%);
   pointer-events: none;
 }
@@ -676,16 +678,16 @@ h1 {
 }
 
 .btn-forge:hover:not(:disabled) {
-  background: linear-gradient(135deg, rgba(0, 240, 255, 0.38), rgba(0, 184, 212, 0.24));
-  box-shadow: 0 0 26px rgba(0, 240, 255, 0.42);
+  background: linear-gradient(135deg, rgba(232, 168, 100, 0.46), rgba(186, 118, 52, 0.32));
+  box-shadow: 0 0 28px rgba(232, 168, 100, 0.42);
 }
 
 .btn-forge:disabled {
   cursor: wait;
-  border-color: var(--forge);
-  color: var(--forge);
-  background: var(--forge-soft);
-  box-shadow: 0 0 20px rgba(255, 138, 0, 0.28);
+  border-color: var(--iris);
+  color: #c5c8ff;
+  background: var(--iris-soft);
+  box-shadow: 0 0 20px rgba(124, 131, 255, 0.3);
 }
 
 .tools-bar {
@@ -698,7 +700,7 @@ h1 {
 .divider {
   width: 1px;
   height: 22px;
-  background: rgba(0, 240, 255, 0.2);
+  background: rgba(232, 168, 100, 0.22);
   margin: 0 2px;
 }
 
@@ -706,8 +708,8 @@ h1 {
 .tool-select {
   padding: 10px 12px;
   border-radius: 8px;
-  border: 1px solid rgba(0, 240, 255, 0.24);
-  background: rgba(5, 14, 22, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(15, 14, 21, 0.92);
   color: var(--text-main);
   font-family: 'JetBrains Mono', monospace;
   font-size: 0.72rem;
@@ -719,28 +721,28 @@ h1 {
 
 .tool-btn:hover,
 .tool-select:hover {
-  border-color: var(--cyan);
-  color: var(--cyan);
-  background: rgba(0, 240, 255, 0.12);
+  border-color: var(--copper);
+  color: var(--copper-bright);
+  background: var(--copper-soft);
 }
 
 .tool-btn.active {
-  border-color: var(--forge);
-  color: var(--forge);
-  background: var(--forge-soft);
-  box-shadow: 0 0 14px rgba(255, 138, 0, 0.22);
+  border-color: var(--iris);
+  color: #c5c8ff;
+  background: var(--iris-soft);
+  box-shadow: 0 0 14px rgba(124, 131, 255, 0.26);
 }
 
 .tool-btn.accent {
-  border-color: rgba(16, 185, 129, 0.45);
-  color: var(--emerald);
-  background: rgba(16, 185, 129, 0.08);
+  border-color: rgba(52, 211, 153, 0.45);
+  color: var(--mint);
+  background: rgba(52, 211, 153, 0.09);
 }
 
 .tool-btn.accent:hover {
-  border-color: var(--emerald);
-  background: rgba(16, 185, 129, 0.18);
-  box-shadow: 0 0 16px rgba(16, 185, 129, 0.25);
+  border-color: var(--mint);
+  background: rgba(52, 211, 153, 0.2);
+  box-shadow: 0 0 16px rgba(52, 211, 153, 0.26);
 }
 
 /* Scrollbars */
@@ -751,7 +753,7 @@ h1 {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(0, 240, 255, 0.25);
+  background: rgba(232, 168, 100, 0.28);
   border-radius: 99px;
 }
 
