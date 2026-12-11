@@ -3,7 +3,8 @@ import json
 import asyncio
 import uvicorn
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Header, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
@@ -41,6 +42,14 @@ async def lifespan(app_fastapi: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=list(ORIGENES_PERMITIDOS),
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type", "X-Revan"],
+)
 
 # Mapeo Absoluto Adaptado al Árbol de Trabajo Real
 CARPETA_INTERFACES = os.path.dirname(os.path.abspath(__file__))
@@ -114,6 +123,39 @@ async def obtener_creative_interface():
 
 
 # --- RUTAS DE INFORMACIÓN DE MÓDULOS ---
+@app.get("/modulos/archivos")
+async def info_archivos():
+    return servir_html_modulo("info_archivos.html")
+
+
+@app.post("/api/archivos")
+async def analizar_archivo_api(
+    request: Request,
+    nombre: str = Query(..., min_length=1, max_length=255),
+    pregunta: str = Query("", max_length=500),
+    x_revan: str | None = Header(default=None),
+):
+    if x_revan != "1":
+        raise HTTPException(status_code=403, detail="Cabecera de seguridad inválida.")
+
+    try:
+        from src.Archivos.ingesta import MAX_BYTES, ingresar
+    except ImportError as e:
+        raise HTTPException(
+            status_code=501,
+            detail=f"Módulo de ingesta de archivos no disponible: {e}",
+        )
+
+    datos = await request.body()
+    if not datos:
+        raise HTTPException(status_code=400, detail="El archivo está vacío.")
+    if len(datos) > MAX_BYTES:
+        raise HTTPException(status_code=413, detail="El archivo supera el límite de 25 MB.")
+
+    respuesta = ingresar(datos=datos, nombre=nombre, pregunta=pregunta)
+    return {"ok": True, "respuesta": respuesta}
+
+
 @app.get("/modulos/camera")
 async def info_camera():
     return servir_html_modulo("info_camara.html")

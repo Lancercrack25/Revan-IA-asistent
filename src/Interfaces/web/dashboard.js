@@ -239,7 +239,8 @@ function setupModuleNavigation() {
         'btn-security': '/modulos/security',
         'btn-social': '/modulos/social',
         'btn-inspector': '/modulos/inspector',
-        'btn-electronics': '/modulos/electronics'
+        'btn-electronics': '/modulos/electronics',
+        'btn-archivos': '/modulos/archivos'
     };
 
     Object.entries(rutasModulos).forEach(([id, url]) => {
