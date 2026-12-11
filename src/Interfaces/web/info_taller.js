@@ -1,90 +1,386 @@
-const $ = id => document.getElementById(id);
-const escena = new THREE.Scene();
-const camara = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 1, 20000);
-const dibujo = new THREE.WebGLRenderer({ antialias: true });
-dibujo.setSize(innerWidth, innerHeight);
-$('mesa').appendChild(dibujo.domElement);
-const orbita = new THREE.OrbitControls(camara, dibujo.domElement);
-camara.position.set(180, 150, 220);
+const $ = (id) => document.getElementById(id);
 
-escena.add(new THREE.HemisphereLight(0xffffff, 0x113355, 1));
-escena.add(new THREE.GridHelper(600, 30, 0x00f0ff, 0x0a3a4a));
+// --- MOTION (FRAMER MOTION JS) + RESPALDO NATIVO ---
+let motionLib = null;
+try {
+  motionLib = await import("https://cdn.jsdelivr.net/npm/motion@12/+esm");
+} catch {
+  motionLib = null;
+}
+
+function springAnimate(target, keyframes, options = {}) {
+  if (!target) return;
+  const elements =
+    typeof target === "string"
+      ? Array.from(document.querySelectorAll(target))
+      : target instanceof Element
+        ? [target]
+        : Array.from(target);
+
+  if (!elements.length) return;
+
+  if (motionLib?.animate) {
+    const delayOpt =
+      typeof options.stagger === "number" && motionLib.stagger
+        ? motionLib.stagger(options.stagger, { startDelay: options.delay || 0 })
+        : options.delay || 0;
+
+    return motionLib.animate(elements, keyframes, {
+      type: options.type || "spring",
+      stiffness: options.stiffness || 340,
+      damping: options.damping || 26,
+      duration: options.duration,
+      delay: delayOpt,
+    });
+  }
+
+  elements.forEach((el, idx) => {
+    const delayMs = ((options.delay || 0) + (options.stagger || 0) * idx) * 1000;
+    const kf = {};
+    for (const [prop, val] of Object.entries(keyframes)) {
+      if (prop === "x" || prop === "y" || prop === "scale") continue;
+      kf[prop] = Array.isArray(val) ? val : [val];
+    }
+    const transforms = [];
+    if (keyframes.x !== undefined) {
+      const v = Array.isArray(keyframes.x) ? keyframes.x : [0, keyframes.x];
+      transforms.push(v.map((n) => `translateX(${n}px)`));
+    }
+    if (keyframes.y !== undefined) {
+      const v = Array.isArray(keyframes.y) ? keyframes.y : [0, keyframes.y];
+      transforms.push(v.map((n) => `translateY(${n}px)`));
+    }
+    if (keyframes.scale !== undefined) {
+      const v = Array.isArray(keyframes.scale) ? keyframes.scale : [1, keyframes.scale];
+      transforms.push(v.map((n) => `scale(${n})`));
+    }
+    if (transforms.length) {
+      const frames = transforms[0].length;
+      kf.transform = Array.from({ length: frames }, (_, f) =>
+        transforms.map((t) => t[Math.min(f, t.length - 1)]).join(" ")
+      );
+    }
+
+    el.animate(kf, {
+      duration: (options.duration || 0.4) * 1000,
+      delay: delayMs,
+      easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      fill: "forwards",
+    });
+  });
+}
+
+function iniciarMotionHUD() {
+  springAnimate('[data-motion="header"]', { opacity: [0, 1], y: [-16, 0] }, { duration: 0.45 });
+  springAnimate('[data-motion="aside"]', { opacity: [0, 1], x: [20, 0] }, { delay: 0.1 });
+  springAnimate('[data-motion="footer"]', { opacity: [0, 1], y: [20, 0] }, { delay: 0.14 });
+  springAnimate(".quick-chip", { opacity: [0, 1], scale: [0.9, 1] }, { stagger: 0.05, delay: 0.2 });
+
+  document.querySelectorAll("[data-tactile]").forEach((el) => {
+    el.addEventListener("pointerdown", () => {
+      if (el.disabled) return;
+      springAnimate(el, { scale: 0.95 }, { stiffness: 520, damping: 28 });
+    });
+    const soltar = () => springAnimate(el, { scale: 1 }, { stiffness: 420, damping: 22 });
+    el.addEventListener("pointerup", soltar);
+    el.addEventListener("pointerleave", soltar);
+  });
+}
+
+let toastTimer = null;
+function notificar(texto) {
+  const toast = $("hudToast");
+  $("hudToastText").textContent = texto;
+  toast.hidden = false;
+  toast.classList.remove("hidden");
+  springAnimate(toast, { opacity: [0, 1], y: [-10, 0], scale: [0.94, 1] }, { stiffness: 400, damping: 24 });
+
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.hidden = true;
+    toast.classList.add("hidden");
+  }, 2600);
+}
+
+// --- ESCENA HOLOGRÁFICA THREE.JS ---
+const escena = new THREE.Scene();
+escena.fog = new THREE.FogExp2(0x03070d, 0.00115);
+
+const camara = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 1, 20000);
+const dibujo = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+dibujo.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+dibujo.setSize(innerWidth, innerHeight);
+$("mesa").appendChild(dibujo.domElement);
+
+const orbita = new THREE.OrbitControls(camara, dibujo.domElement);
+orbita.enableDamping = true;
+orbita.dampingFactor = 0.07;
+orbita.maxPolarAngle = Math.PI * 0.495;
+
+const camTargetPos = new THREE.Vector3(190, 155, 230);
+const camTargetLook = new THREE.Vector3(0, 20, 0);
+let camAnimando = false;
+camara.position.copy(camTargetPos);
+orbita.target.copy(camTargetLook);
+
+// Iluminación de 3 puntos + luz dinámica de forja
+escena.add(new THREE.HemisphereLight(0xdff8ff, 0x091d30, 0.95));
+
+const luzPrincipal = new THREE.DirectionalLight(0xffffff, 0.85);
+luzPrincipal.position.set(240, 380, 220);
+escena.add(luzPrincipal);
+
+const luzBorde = new THREE.PointLight(0x00f0ff, 1.1, 900);
+luzBorde.position.set(-220, 180, -220);
+escena.add(luzBorde);
+
+const luzForja = new THREE.PointLight(0xff8a00, 0, 600);
+luzForja.position.set(0, 120, 0);
+escena.add(luzForja);
+
+// Mesa holográfica: doble retícula + anillo perimetral
+const gridMayor = new THREE.GridHelper(640, 32, 0x00f0ff, 0x092f40);
+gridMayor.material.transparent = true;
+gridMayor.material.opacity = 0.55;
+escena.add(gridMayor);
+
+const gridFino = new THREE.GridHelper(200, 20, 0x00f0ff, 0x0d475e);
+gridFino.position.y = 0.15;
+gridFino.material.transparent = true;
+gridFino.material.opacity = 0.4;
+escena.add(gridFino);
+
+const anilloGeo = new THREE.RingGeometry(245, 247.5, 96);
+anilloGeo.rotateX(-Math.PI / 2);
+const anilloMat = new THREE.MeshBasicMaterial({
+  color: 0x00f0ff,
+  transparent: true,
+  opacity: 0.25,
+  side: THREE.DoubleSide,
+});
+escena.add(new THREE.Mesh(anilloGeo, anilloMat));
+
+// Láser vertical de escaneo al forjar
+const scanGeo = new THREE.RingGeometry(1, 130, 64);
+scanGeo.rotateX(-Math.PI / 2);
+const scanMat = new THREE.MeshBasicMaterial({
+  color: 0x00f0ff,
+  transparent: true,
+  opacity: 0,
+  side: THREE.DoubleSide,
+});
+const planoEscaneo = new THREE.Mesh(scanGeo, scanMat);
+escena.add(planoEscaneo);
+
+let scanProgreso = 1;
+let scanAlturaMax = 120;
+
 const modelo = new THREE.Group();
 escena.add(modelo);
 
+// --- ESTADO DEL TALLER ---
 let actual = null;
 const historial = [];
-let separado = 0, meta = 0, elegida = -1;
+let separado = 0;
+let meta = 0;
+let elegida = -1;
+let centroModelo = new THREE.Vector3(0, 20, 0);
+let tamModelo = 140;
 
 function geometria(p) {
   const [x, y, z] = p.medidas;
-  if (p.tipo === 'caja') return new THREE.BoxGeometry(x, y, z);
-  if (p.tipo === 'cilindro') return new THREE.CylinderGeometry(x / 2, x / 2, y, 48);
-  if (p.tipo === 'cono') return new THREE.ConeGeometry(x / 2, y, 48);
+  if (p.tipo === "caja") return new THREE.BoxGeometry(x, y, z);
+  if (p.tipo === "cilindro") return new THREE.CylinderGeometry(x / 2, x / 2, y, 48);
+  if (p.tipo === "cono") return new THREE.ConeGeometry(x / 2, y, 48);
   return new THREE.SphereGeometry(x / 2, 40, 24);
 }
 
-function pintar(diseno, encuadrar = true) {
+function actualizarTelemetria(diseno) {
+  if (!diseno || !diseno.piezas?.length) {
+    $("telemetryPieces").textContent = "0 PIEZAS";
+    $("telemetryDims").textContent = "0 × 0 × 0 mm";
+    $("pieceCounter").textContent = "0";
+    $("emptyReticle").hidden = false;
+    $("emptyReticle").classList.remove("hidden");
+    return;
+  }
+
+  $("emptyReticle").hidden = true;
+  $("emptyReticle").classList.add("hidden");
+
+  const caja = new THREE.Box3().setFromObject(modelo);
+  const size = caja.getSize(new THREE.Vector3());
+  $("telemetryPieces").textContent = `${diseno.piezas.length} ${diseno.piezas.length === 1 ? "PIEZA" : "PIEZAS"}`;
+  $("telemetryDims").textContent = `${Math.round(size.x)} × ${Math.round(size.y)} × ${Math.round(size.z)} mm`;
+  $("pieceCounter").textContent = String(diseno.piezas.length);
+}
+
+function enfocarVista(modo) {
+  document.querySelectorAll(".cam-btn[data-cam]").forEach((b) => {
+    b.classList.toggle("active", b.dataset.cam === modo);
+  });
+
+  const c = centroModelo;
+  const d = Math.max(tamModelo, 70);
+  camTargetLook.copy(c);
+
+  if (modo === "front") {
+    camTargetPos.set(c.x, c.y + d * 0.15, c.z + d * 1.9);
+  } else if (modo === "top") {
+    camTargetPos.set(c.x, c.y + d * 2.1, c.z + 0.01);
+  } else {
+    camTargetPos.set(c.x + d * 1.15, c.y + d * 0.85, c.z + d * 1.45);
+  }
+  camAnimando = true;
+}
+
+function pintar(diseno, encuadrar = true, animarForja = false) {
   actual = diseno;
   modelo.clear();
-  $('piezas').textContent = '';
-  $('titulo').textContent = diseno ? diseno.nombre : 'Mesa vacía';
-  $('editor').hidden = true;
-  if (!diseno) return;
-  for (const p of diseno.piezas) {
+  $("piezas").textContent = "";
+  $("titulo").textContent = diseno ? diseno.nombre : "Mesa vacía";
+  $("editor").hidden = true;
+  $("editor").classList.add("hidden");
+
+  if (!diseno) {
+    elegida = -1;
+    actualizarTelemetria(null);
+    return;
+  }
+
+  diseno.piezas.forEach((p, idx) => {
     const forma = geometria(p);
-    const malla = new THREE.Mesh(forma, new THREE.MeshStandardMaterial({ color: p.color, transparent: true, opacity: 0.75 }));
-    malla.add(new THREE.LineSegments(new THREE.EdgesGeometry(forma), new THREE.LineBasicMaterial({ color: 0xbff9ff })));
+    const material = new THREE.MeshStandardMaterial({
+      color: p.color,
+      roughness: 0.32,
+      metalness: 0.25,
+      transparent: true,
+      opacity: 0.82,
+    });
+
+    const malla = new THREE.Mesh(forma, material);
+    const bordes = new THREE.LineSegments(
+      new THREE.EdgesGeometry(forma),
+      new THREE.LineBasicMaterial({ color: 0xcffaff, transparent: true, opacity: 0.72 })
+    );
+    malla.add(bordes);
+
     malla.position.set(...p.posicion);
     malla.rotation.set(...p.rotacion.map(THREE.MathUtils.degToRad));
     malla.userData.base = malla.position.clone();
+    malla.userData.targetScale = 1;
+    malla.userData.spawnDelay = animarForja ? idx * 0.045 : 0;
+    malla.userData.spawnProgress = animarForja ? 0 : 1;
+
+    if (animarForja) {
+      malla.scale.setScalar(0.01);
+    }
+
     modelo.add(malla);
-    const li = document.createElement('li');
-    li.textContent = `${p.nombre} · ${p.medidas.map(Math.round).join(' × ')} mm`;
-    const i = modelo.children.length - 1;
-    li.onclick = () => elegir(i);
-    $('piezas').appendChild(li);
+
+    // Elemento en lista HUD
+    const li = document.createElement("li");
+    li.style.setProperty("--piece-color", p.color);
+    li.innerHTML = `
+      <span class="piece-item-name">${p.nombre}</span>
+      <span class="piece-item-dims">${p.medidas.map(Math.round).join("×")}</span>
+    `;
+    li.onclick = () => elegir(idx);
+    $("piezas").appendChild(li);
+  });
+
+  if (animarForja) {
+    springAnimate("#piezas li", { opacity: [0, 1], x: [14, 0] }, { stagger: 0.035 });
   }
-  if (!encuadrar) return;
+
+  // Calcular bounding box con escala final (1) antes de animar
+  const escalasGuardadas = modelo.children.map((m) => m.scale.clone());
+  modelo.children.forEach((m) => m.scale.setScalar(1));
+
   const caja = new THREE.Box3().setFromObject(modelo);
-  const centro = caja.getCenter(new THREE.Vector3());
-  const tam = Math.max(...caja.getSize(new THREE.Vector3()).toArray(), 60);
-  orbita.target.copy(centro);
-  camara.position.set(centro.x + tam, centro.y + tam * 0.8, centro.z + tam * 1.4);
+  centroModelo = caja.getCenter(new THREE.Vector3());
+  const tamVec = caja.getSize(new THREE.Vector3());
+  tamModelo = Math.max(...tamVec.toArray(), 65);
+  scanAlturaMax = Math.max(caja.max.y + 15, 60);
+
+  actualizarTelemetria(diseno);
+
+  modelo.children.forEach((m, i) => m.scale.copy(escalasGuardadas[i]));
+
+  if (animarForja) {
+    scanProgreso = 0;
+    luzForja.intensity = 2.6;
+  }
+
+  if (encuadrar) {
+    enfocarVista("iso");
+  }
 }
 
+// --- COMUNICACIÓN CON BACKEND ---
 async function forjar() {
-  const orden = $('orden').value.trim();
-  if (!orden || $('crear').disabled) return;
-  $('crear').disabled = true;
-  $('titulo').textContent = 'Forjando...';
+  const orden = $("orden").value.trim();
+  if (!orden || $("crear").disabled) return;
+
+  $("crear").disabled = true;
+  $("crearTexto").textContent = "FORJANDO...";
+  $("statusLed").classList.add("forging");
+  $("titulo").textContent = "Forjando geometría...";
+  luzForja.intensity = 1.8;
+
   try {
-    const r = await fetch('/api/taller', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Revan': '1' },
-      body: JSON.stringify({ orden, actual })
+    const r = await fetch("/api/taller", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Revan": "1" },
+      body: JSON.stringify({ orden, actual }),
     });
     const d = await r.json();
-    if (!r.ok) throw new Error(d.detail);
+    if (!r.ok) throw new Error(d.detail || "No se pudo forjar el modelo");
+
     historial.push(actual);
     elegida = -1;
-    pintar(d);
-    $('orden').value = '';
+    pintar(d, true, true);
+    $("orden").value = "";
+    notificar(`Modelo forjado: ${d.nombre}`);
   } catch (e) {
-    $('titulo').textContent = e.message || 'No se pudo conectar';
+    $("titulo").textContent = e.message || "Error de conexión";
+    notificar(e.message || "Error al conectar con El Taller");
+    luzForja.intensity = 0;
+  } finally {
+    $("crear").disabled = false;
+    $("crearTexto").textContent = "FORJAR";
+    $("statusLed").classList.remove("forging");
   }
-  $('crear').disabled = false;
 }
 
-// Edición manual: no gasta llamadas al modelo
+// --- SELECCIÓN Y EDICIÓN MANUAL ---
 function elegir(i) {
+  if (!actual || !actual.piezas[i]) return;
   elegida = i;
   const p = actual.piezas[i];
-  [...$('piezas').children].forEach((li, n) => li.classList.toggle('activa', n === i));
-  modelo.children.forEach((m, n) => m.material.emissive.set(n === i ? 0x335577 : 0x000000));
-  $('editor').hidden = false;
-  document.querySelectorAll('#editor input').forEach(c => {
-    c.value = c.dataset.k === 'color' ? p.color : Math.round(p[c.dataset.k][c.dataset.i] * 10) / 10;
+
+  [...$("piezas").children].forEach((li, n) => li.classList.toggle("activa", n === i));
+  modelo.children.forEach((m, n) => {
+    m.material.emissive.set(n === i ? 0x164e63 : 0x000000);
+    m.children[0].material.color.set(n === i ? 0xffffff : 0xcffaff);
+  });
+
+  const editor = $("editor");
+  const estabaOculto = editor.hidden;
+  editor.hidden = false;
+  editor.classList.remove("hidden");
+  $("selectedPieceName").textContent = `#${i + 1} · ${p.nombre}`;
+
+  if (estabaOculto) {
+    springAnimate(editor, { opacity: [0, 1], y: [10, 0], scale: [0.97, 1] }, { stiffness: 380, damping: 25 });
+  }
+
+  document.querySelectorAll("#editor input").forEach((c) => {
+    if (c.dataset.k === "color") {
+      c.value = p.color;
+    } else {
+      c.value = Math.round(p[c.dataset.k][c.dataset.i] * 10) / 10;
+    }
   });
 }
 
@@ -92,75 +388,236 @@ function modificar(cambio) {
   historial.push(actual);
   const copia = structuredClone(actual);
   cambio(copia);
-  pintar(copia, false);
+  pintar(copia, false, false);
 }
 
-document.querySelectorAll('#editor input').forEach(c => c.onchange = () => {
-  const i = elegida, k = c.dataset.k;
-  modificar(d => {
-    if (k === 'color') d.piezas[i].color = c.value;
-    else d.piezas[i][k][c.dataset.i] = k === 'medidas' ? Math.max(0.5, +c.value) : +c.value;
-  });
-  elegir(i);
+document.querySelectorAll("#editor input").forEach((c) => {
+  c.onchange = () => {
+    if (elegida < 0) return;
+    const i = elegida;
+    const k = c.dataset.k;
+    modificar((d) => {
+      if (k === "color") {
+        d.piezas[i].color = c.value;
+      } else {
+        const val = +c.value || 0;
+        d.piezas[i][k][c.dataset.i] = k === "medidas" ? Math.max(0.5, val) : val;
+      }
+    });
+    elegir(i);
+  };
 });
-$('quitar').onclick = () => { if (actual.piezas.length > 1) modificar(d => d.piezas.splice(elegida, 1)); };
 
+document.querySelectorAll("#colorSwatches .swatch").forEach((btn) => {
+  btn.onclick = () => {
+    if (elegida < 0) return;
+    const i = elegida;
+    const color = btn.dataset.color;
+    modificar((d) => {
+      d.piezas[i].color = color;
+    });
+    elegir(i);
+  };
+});
+
+$("quitar").onclick = () => {
+  if (!actual || actual.piezas.length <= 1 || elegida < 0) {
+    notificar("El diseño debe conservar al menos 1 pieza");
+    return;
+  }
+  const idx = elegida;
+  elegida = -1;
+  modificar((d) => d.piezas.splice(idx, 1));
+  notificar("Pieza eliminada");
+};
+
+// --- SELECCIÓN DIRECTA CON RAYCASTER EN EL 3D ---
+const raycaster = new THREE.Raycaster();
+const puntero = new THREE.Vector2();
+let downPos = { x: 0, y: 0 };
+
+dibujo.domElement.addEventListener("pointerdown", (e) => {
+  camAnimando = false;
+  downPos = { x: e.clientX, y: e.clientY };
+});
+
+dibujo.domElement.addEventListener("pointerup", (e) => {
+  const dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
+  if (dist > 5 || !modelo.children.length) return;
+
+  puntero.x = (e.clientX / innerWidth) * 2 - 1;
+  puntero.y = -(e.clientY / innerHeight) * 2 + 1;
+  raycaster.setFromCamera(puntero, camara);
+
+  const impactos = raycaster.intersectObjects(modelo.children, false);
+  if (impactos.length > 0) {
+    const idx = modelo.children.indexOf(impactos[0].object);
+    if (idx !== -1) elegir(idx);
+  }
+});
+
+// --- GUARDADOS Y EXPORTACIÓN STL ---
 async function api(ruta, cuerpo) {
-  const r = await fetch('/api/taller' + ruta, {
-    method: cuerpo ? 'POST' : 'GET',
-    headers: { 'Content-Type': 'application/json', 'X-Revan': '1' },
-    body: cuerpo && JSON.stringify(cuerpo)
+  const r = await fetch("/api/taller" + ruta, {
+    method: cuerpo ? "POST" : "GET",
+    headers: { "Content-Type": "application/json", "X-Revan": "1" },
+    body: cuerpo && JSON.stringify(cuerpo),
   });
-  if (!r.ok) throw new Error('Error ' + r.status);
+  if (!r.ok) throw new Error("Error " + r.status);
   return r;
 }
 
 async function cargarLista() {
-  const nombres = await (await api('/guardados')).json();
-  $('guardados').length = 1;
-  nombres.forEach(n => $('guardados').add(new Option(n, n)));
+  try {
+    const nombres = await (await api("/guardados")).json();
+    $("guardados").length = 1;
+    nombres.forEach((n) => $("guardados").add(new Option(n, n)));
+  } catch {
+    // Silencioso si aún no hay guardados
+  }
 }
 
-$('guardar').onclick = async () => {
+$("guardar").onclick = async () => {
   if (!actual) return;
-  const { nombre } = await (await api('/guardados', actual)).json();
-  $('titulo').textContent = 'Guardado: ' + nombre;
+  const { nombre } = await (await api("/guardados", actual)).json();
+  $("titulo").textContent = nombre;
+  notificar(`Guardado como "${nombre}"`);
   cargarLista();
 };
-$('guardados').onchange = async e => {
+
+$("guardados").onchange = async (e) => {
   if (!e.target.value) return;
-  const diseno = await (await api('/guardados/' + encodeURIComponent(e.target.value))).json();
+  const diseno = await (await api("/guardados/" + encodeURIComponent(e.target.value))).json();
   historial.push(actual);
-  pintar(diseno);
-  e.target.value = '';
+  elegida = -1;
+  pintar(diseno, true, true);
+  notificar(`Cargado: ${diseno.nombre}`);
+  e.target.value = "";
 };
-$('stl').onclick = async () => {
+
+$("stl").onclick = async () => {
   if (!actual) return;
-  const enlace = document.createElement('a');
-  enlace.href = URL.createObjectURL(await (await api('/stl', actual)).blob());
-  enlace.download = actual.nombre + '.stl';
+  const enlace = document.createElement("a");
+  enlace.href = URL.createObjectURL(await (await api("/stl", actual)).blob());
+  enlace.download = actual.nombre + ".stl";
   enlace.click();
   URL.revokeObjectURL(enlace.href);
+  notificar(`Exportado: ${actual.nombre}.stl`);
 };
-cargarLista();
 
-$('crear').onclick = forjar;
-$('orden').onkeydown = e => { if (e.key === 'Enter') forjar(); };
-$('despiece').onclick = () => { meta = meta ? 0 : 1; };
-$('deshacer').onclick = () => { if (historial.length) pintar(historial.pop()); };
-$('nuevo').onclick = () => { historial.push(actual); pintar(null); };
+// --- CONTROLES Y ATAJOS ---
+$("crear").onclick = forjar;
+$("orden").onkeydown = (e) => {
+  if (e.key === "Enter") forjar();
+};
 
-addEventListener('resize', () => {
+$("despiece").onclick = () => {
+  meta = meta ? 0 : 1;
+  $("despiece").classList.toggle("active", Boolean(meta));
+};
+
+$("deshacer").onclick = () => {
+  if (!historial.length) return;
+  elegida = -1;
+  pintar(historial.pop(), false, false);
+  notificar("Cambio deshecho");
+};
+
+$("nuevo").onclick = () => {
+  if (actual) historial.push(actual);
+  meta = 0;
+  $("despiece").classList.remove("active");
+  pintar(null);
+};
+
+document.querySelectorAll(".cam-btn[data-cam]").forEach((btn) => {
+  btn.onclick = () => {
+    if (!actual) {
+      centroModelo.set(0, 20, 0);
+      tamModelo = 140;
+    }
+    enfocarVista(btn.dataset.cam);
+  };
+});
+
+$("btnAutoOrbit").onclick = () => {
+  orbita.autoRotate = !orbita.autoRotate;
+  orbita.autoRotateSpeed = 1.6;
+  $("btnAutoOrbit").classList.toggle("active", orbita.autoRotate);
+};
+
+document.querySelectorAll(".quick-chip").forEach((chip) => {
+  chip.onclick = () => {
+    $("orden").value = chip.dataset.orden;
+    forjar();
+  };
+});
+
+window.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && document.activeElement !== $("orden")) {
+    e.preventDefault();
+    $("deshacer").click();
+  }
+});
+
+addEventListener("resize", () => {
   camara.aspect = innerWidth / innerHeight;
   camara.updateProjectionMatrix();
   dibujo.setSize(innerWidth, innerHeight);
 });
 
+// --- BUCLE DE RENDERIZADO ---
+const reloj = new THREE.Clock();
+
 (function animar() {
   requestAnimationFrame(animar);
-  separado += (meta - separado) * 0.08;
-  // Despiece: cada pieza se aleja del centro de la mesa
-  modelo.children.forEach(m => m.position.copy(m.userData.base).multiplyScalar(1 + separado * 0.8));
+  const dt = Math.min(reloj.getDelta(), 0.05);
+
+  // Interpolación de despiece
+  separado += (meta - separado) * 0.09;
+  modelo.children.forEach((m) => {
+    m.position.copy(m.userData.base).multiplyScalar(1 + separado * 0.85);
+
+    // Animación spring de materialización de cada pieza
+    if (m.userData.spawnProgress < 1) {
+      if (m.userData.spawnDelay > 0) {
+        m.userData.spawnDelay -= dt;
+      } else {
+        m.userData.spawnProgress = Math.min(1, m.userData.spawnProgress + dt * 2.6);
+        const t = m.userData.spawnProgress;
+        const overshoot = 1 + Math.sin(t * Math.PI) * 0.1 * (1 - t);
+        const s = Math.max(0.01, (1 - Math.pow(1 - t, 3)) * overshoot);
+        m.scale.setScalar(s);
+      }
+    }
+  });
+
+  // Barrido láser holográfico al forjar
+  if (scanProgreso < 1) {
+    scanProgreso = Math.min(1, scanProgreso + dt * 1.15);
+    planoEscaneo.position.set(centroModelo.x, scanProgreso * scanAlturaMax, centroModelo.z);
+    planoEscaneo.material.opacity = Math.sin(scanProgreso * Math.PI) * 0.65;
+  } else {
+    planoEscaneo.material.opacity = 0;
+  }
+
+  // Atenuación suave de luz de forja
+  if (luzForja.intensity > 0.01 && !$("crear").disabled) {
+    luzForja.intensity *= 0.94;
+  }
+
+  // Movimiento suave de cámara hacia vista elegida
+  if (camAnimando) {
+    camara.position.lerp(camTargetPos, 0.08);
+    orbita.target.lerp(camTargetLook, 0.08);
+    if (camara.position.distanceTo(camTargetPos) < 0.6) {
+      camAnimando = false;
+    }
+  }
+
   orbita.update();
   dibujo.render(escena, camara);
 })();
+
+iniciarMotionHUD();
+cargarLista();
