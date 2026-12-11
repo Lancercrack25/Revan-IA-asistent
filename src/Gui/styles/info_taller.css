@@ -1,0 +1,17 @@
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#03060c;color:#dff6ff;font:600 16px 'Rajdhani',sans-serif;overflow:hidden;height:100vh}
+#mesa{position:fixed;inset:0}
+header{position:fixed;top:16px;left:20px;display:flex;gap:18px;align-items:center}
+h1{font:700 22px 'Orbitron',sans-serif;color:#00f0ff;text-shadow:0 0 14px #00f0ff;letter-spacing:4px}
+a{color:#00f0ff;text-decoration:none}
+aside{position:fixed;right:16px;top:64px;max-width:260px;max-height:70vh;overflow:auto}
+li{list-style:none;background:#06101ccc;border-left:3px solid #00f0ff;padding:6px 10px;margin-bottom:6px}
+footer{position:fixed;left:16px;right:16px;bottom:16px;display:flex;flex-wrap:wrap;gap:8px}
+input,button{font:inherit;color:inherit;background:#06101ce6;border:1px solid #00f0ff80;border-radius:8px;padding:11px 14px}
+input{flex:1;min-width:220px}
+button{cursor:pointer;color:#00f0ff} button:hover{box-shadow:0 0 12px #00f0ff} button:disabled{opacity:.4}
+select{font:inherit;color:#00f0ff;background:#06101c;border:1px solid #00f0ff80;border-radius:8px;padding:0 10px}
+li{cursor:pointer} li.activa{background:#00f0ff33}
+#editor{background:#06101ce6;border:1px solid #00f0ff55;border-radius:8px;padding:10px}
+#editor label{display:flex;gap:4px;align-items:center;justify-content:space-between;margin-bottom:6px}
+#editor input{flex:none;min-width:0;width:56px;padding:4px}

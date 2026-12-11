@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="es"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REVAN // El Taller</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700&family=Rajdhani:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles/info_taller.css">
+</head><body>
+<div id="mesa"></div>
+<header><a href="/">&larr; DASHBOARD</a><h1>EL TALLER</h1><span id="titulo">Mesa vacía</span></header>
+<aside>
+  <ul id="piezas"></ul>
+  <div id="editor" hidden>
+    <label>Medidas <input data-k="medidas" data-i="0" type="number"><input data-k="medidas" data-i="1" type="number"><input data-k="medidas" data-i="2" type="number"></label>
+    <label>Posición <input data-k="posicion" data-i="0" type="number"><input data-k="posicion" data-i="1" type="number"><input data-k="posicion" data-i="2" type="number"></label>
+    <label>Color <input data-k="color" type="color"></label>
+    <button id="quitar">QUITAR PIEZA</button>
+  </div>
+</aside>
+<footer>
+  <input id="orden" placeholder="Ej: un soporte para celular inclinado" autocomplete="off">
+  <button id="crear">FORJAR</button>
+  <button id="despiece">DESPIECE</button>
+  <button id="deshacer">DESHACER</button>
+  <button id="nuevo">NUEVO</button>
+  <button id="guardar">GUARDAR</button>
+  <select id="guardados"><option value="">ABRIR...</option></select>
+  <button id="stl">EXPORTAR STL</button>
+</footer>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="/static/info_taller.js"></script>
+</body></html>
