@@ -209,6 +209,12 @@ Consulta [`test/comandos.txt`](./test/comandos.txt) para ver el catálogo comple
 **Modulo de exploracion (Interfaz dedicada)**
 <img width="920" height="880" alt="image" src="https://github.com/user-attachments/assets/55eeb12c-8c04-45d1-9e32-ed84fc6a88a0" />
 
+**Modulo de analisis de archivos (Interfaz dedicada)**
+
+
+**Modulo de Creacion 3D (Interfaz dedicada)**
+
+
 ---
 
 ## Seguridad
