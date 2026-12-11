@@ -4,8 +4,10 @@
  Word/Excel, kill-switch, apps de trabajo, mejoras de cámara,
  Coder/Creative Agent, interfaces web dedicadas, panel de
  Productividad en vivo, módulo World Explorer 3D (globo
- interactivo + geolocalización) y vocabulario de confirmación
- unificado entre WhatsApp/Coder/Electronics.
+ interactivo + geolocalización), proyección Verdadera Forma,
+ Zona de Análisis de Archivos/Cuarentena, El Taller 3D (STL)
+ y vocabulario de confirmación unificado entre
+ WhatsApp/Coder/Electronics.
 ===========================================================
 
 REGLA GENERAL:
@@ -35,16 +37,16 @@ REGLA GENERAL:
 
   *** NOTA DE OPERACIÓN ***
   Por voz/chat NO abre ninguna vista ni pestaña por sí solo (eso
-  corresponde a su interfaz web dedicada; ver sección 24). Por voz
+  corresponde a su interfaz web dedicada; ver sección 28). Por voz
   simplemente genera el código y, si aplica, lo ejecuta.
 
   CÓMO DECIDE SI EJECUTA O PIDE CONFIRMACIÓN:
-  - Si el código NO toca archivos, red ni hardware (puertos serie/USB,
+- Si el código NO toca archivos, red ni hardware (puertos serie/USB,
     GPIO): se ejecuta DIRECTO, sin preguntar.
-  - Si SÍ toca archivos, red o hardware: te muestra el código completo
+- Si SÍ toca archivos, red o hardware: te muestra el código completo
     y pide confirmación antes de correrlo (mismas palabras que la
     sección 4, ventana de 60 segundos).
-  - Si detecta que es un sketch de Arduino real (setup()/loop()): NO lo
+- Si detecta que es un sketch de Arduino real (setup()/loop()): NO lo
     ejecuta en la PC; solo lo guarda y te indica que lo abras con el
     IDE de Arduino para subirlo a la placa.
 
@@ -210,14 +212,61 @@ REGLA GENERAL:
 
 
 -----------------------------------------------------------
-10. NAVEGADOR / VIDEOS
+10. ZONA DE ANÁLISIS DE ARCHIVOS Y CUARENTENA (NUEVO)
+-----------------------------------------------------------
+  "Revan, abre archivos"
+  "Revan, abre el módulo de archivos"
+  "Revan, quiero analizar un archivo"
+  "Revan, escanea un PDF"
+  "Revan, abre cuarentena"
+
+  CÓMO FUNCIONA:
+- Despliega la interfaz web dedicada en:
+    http://127.0.0.1:8000/modulos/archivos
+- Todo archivo que arrastres se aísla primero en cuarentena dentro de
+    "Documentos_REVAN/cuarentena" (NUNCA se ejecuta).
+- Realiza inspección forense de cabeceras binarias vs. extensión
+    (detecta ejecutables camuflados, doble extensión, macros en Office y
+    scripts/archivos embebidos dentro de PDF) + escaneo real con
+    Microsoft Defender (MpCmdRun.exe).
+- Si el archivo es seguro y legible (.pdf, .docx, .txt, .md, .csv,
+    .json, .py hasta 25 MB), lo resume o responde preguntas sobre su
+    contenido usando NVIDIA NIM (Llama 3.3 70B).
+
+
+-----------------------------------------------------------
+11. EL TALLER 3D - FORJA DE PIEZAS Y EXPORTACIÓN STL (NUEVO)
+-----------------------------------------------------------
+  ABRIR LA MESA HOLOGRÁFICA:
+    "Revan, abre el taller"
+    "Revan, modo taller"
+    "Revan, abre diseño 3D"
+
+  FORJAR UN MODELO DIRECTAMENTE POR VOZ:
+    "Revan, forja un soporte para celular"
+    "Revan, forja una caja organizadora con tapa"
+    "Revan, forjar una base para sensor ultrasónico"
+
+  CÓMO FUNCIONA:
+- Abre la mesa holográfica interactiva en:
+    http://127.0.0.1:8000/modulos/taller
+- Si incluyes "forja / forjar [descripción]", REVAN sintetiza el diseño
+    paramétrico con IA (primitivas en milímetros: caja, cilindro, esfera
+    y cono) y lo guarda automáticamente en "Documentos_REVAN/taller".
+- Desde la mesa 3D puedes inspeccionar, modificar cada pieza (medidas,
+    posición, rotación y color), abrir diseños previos y exportar el
+    modelo final en formato .STL listo para impresión 3D.
+
+
+-----------------------------------------------------------
+12. NAVEGADOR / VIDEOS
 -----------------------------------------------------------
   "Revan, busca un video de Minecraft"
   "Revan, reproduce algo sobre cocina en el navegador"
 
 
 -----------------------------------------------------------
-11. APLICACIONES Y VIDEOJUEGOS
+13. APLICACIONES Y VIDEOJUEGOS
 -----------------------------------------------------------
   "Revan, abre Discord"
   "Revan, abre Spotify"
@@ -225,7 +274,7 @@ REGLA GENERAL:
 
 
 -----------------------------------------------------------
-12. APPS DE TRABAJO
+14. APPS DE TRABAJO
 -----------------------------------------------------------
   ATAJOS FIJOS (los más rápidos, no pasan por el LLM):
     "Revan, hora de la junta"    -> abre Microsoft Teams
@@ -239,7 +288,7 @@ REGLA GENERAL:
 
 
 -----------------------------------------------------------
-13. MONITOR DE RECURSOS / DIAGNÓSTICO
+15. MONITOR DE RECURSOS / DIAGNÓSTICO
 -----------------------------------------------------------
   "Revan, muéstrame los monitores de recursos"
   "Revan, dame un diagnóstico de hardware"     (CPU, RAM, disco)
@@ -247,7 +296,7 @@ REGLA GENERAL:
 
 
 -----------------------------------------------------------
-14. CÁMARA - UN SOLO VISTAZO
+16. CÁMARA - UN SOLO VISTAZO
 -----------------------------------------------------------
   "Revan, prende la cámara"
   "Revan, qué ves"
@@ -259,7 +308,7 @@ REGLA GENERAL:
 
 
 -----------------------------------------------------------
-15. CÁMARA - VIGILANCIA CONTINUA (avisa si algo cambia)
+17. CÁMARA - VIGILANCIA CONTINUA (avisa si algo cambia)
 -----------------------------------------------------------
   Activar:    "Revan, vigila la cámara"
   Desactivar: "Revan, deja de vigilar"
@@ -270,14 +319,26 @@ REGLA GENERAL:
 
 
 -----------------------------------------------------------
-16. ESFERA 3D - CONTROL CON LA MANO
+18. ESFERA 3D - CONTROL CON LA MANO
 -----------------------------------------------------------
   Activar:    "Revan, dame el control de la esfera" / "manipula la esfera"
   Desactivar: "Revan, deja de controlar la esfera" / "suelta la esfera"
 
 
 -----------------------------------------------------------
-17. WORLD EXPLORER 3D - GLOBO INTERACTIVO Y GEOLOCALIZACIÓN
+19. VERDADERA FORMA - PROYECCIÓN HOLOGRÁFICA EN EL NÚCLEO 3D (NUEVO)
+-----------------------------------------------------------
+  Activar:    "Revan, muestra tu verdadera forma" / "revela tu forma real"
+  Regenerar:  "Revan, regenera tu verdadera forma con estilo [descripción]"
+  Ocultar:    "Revan, oculta tu verdadera forma" / "vuelve a la forma normal"
+
+  Despliega o repliega el avatar holográfico en la vista del Núcleo 3D
+  (reutiliza el render guardado para respuesta instantánea o sintetiza
+  uno nuevo si pides regenerarlo).
+
+
+-----------------------------------------------------------
+20. WORLD EXPLORER 3D - GLOBO INTERACTIVO Y GEOLOCALIZACIÓN
 -----------------------------------------------------------
   UBICAR LUGARES O MONUMENTOS:
     "Revan, ubica Kioto en el globo y recomiéndamelo"
@@ -290,46 +351,63 @@ REGLA GENERAL:
     "Revan, ubica en el globo -27.1127, -109.3497"
 
   CÓMO FUNCIONA:
-  - Resuelve cualquier lugar del planeta mediante OpenStreetMap
+- Resuelve cualquier lugar del planeta mediante OpenStreetMap
     (Nominatim) y enriquece la ficha con fotografía y resumen desde
     Wikipedia (sin listas cerradas; funciona incluso en océanos o
     zonas remotas mediante geocodificación inversa).
-  - Al recibir el destino, el Dashboard cambia automáticamente a la
+- Al recibir el destino, el Dashboard cambia automáticamente a la
     pestaña "WORLD EXPLORER", vuela la cámara 3D hasta el punto, traza
     el arco de distancia desde Guadalajara y despliega una tarjeta HUD
     con acceso directo a Google Maps y Street View 360°.
-  - También puedes buscar manualmente desde el buscador del globo en el
+- También puedes buscar manualmente desde el buscador del globo en el
     Dashboard o revisar la ficha técnica en:
     http://127.0.0.1:8000/modulos/world
 
 
 -----------------------------------------------------------
-18. RED - INFORMACIÓN RÁPIDA
+21. ELECTRÓNICA Y PUERTO SERIAL - ARDUINO / ESP32
+-----------------------------------------------------------
+  LECTURA DE TELEMETRÍA (sin confirmación):
+    "Revan, lee los datos del puerto serial"
+    "Revan, qué está enviando el sensor en el Arduino"
+
+  ENVÍO DE COMANDOS FÍSICOS A LA PLACA (pide confirmación):
+    "Revan, envía el comando ON por puerto serial al ESP32"
+
+  Detecta automáticamente microcontroladores y adaptadores USB-UART
+  conectados (Arduino, ESP32/ESP8266 CH340/CP210x, FTDI, STM32, Pi Pico)
+  ignorando periféricos comunes. Para escribir datos por serial pide
+  confirmación previa (ventana de 45 segundos) con el mismo vocabulario
+  corto de la sección 4.
+
+
+-----------------------------------------------------------
+22. RED - INFORMACIÓN RÁPIDA
 -----------------------------------------------------------
   "Revan, cómo está mi red" / "qué IP tengo" / "cómo está mi conexión"
 
 
 -----------------------------------------------------------
-19. RED - VELOCIDAD (tarda 10-30 segundos)
+23. RED - VELOCIDAD (tarda 10-30 segundos)
 -----------------------------------------------------------
   "Revan, cuál es la velocidad de mi internet"
 
 
 -----------------------------------------------------------
-20. RED - LATENCIA Y CONSOLA
+24. RED - LATENCIA Y CONSOLA
 -----------------------------------------------------------
   "Revan, cuál es mi latencia" / "haz un ping" / "haz un escaneo de puertos"
 
 
 -----------------------------------------------------------
-21. RED - SEGURIDAD / INTRUSOS
+25. RED - SEGURIDAD / INTRUSOS
 -----------------------------------------------------------
   PRIMERO, UNA SOLA VEZ: "Revan, marca los dispositivos actuales como conocidos"
   DESPUÉS: "Revan, hay intrusos en mi red" / "estoy seguro" / "quién está conectado"
 
 
 -----------------------------------------------------------
-22. COMANDO DE PÁNICO / KILL-SWITCH
+26. COMANDO DE PÁNICO / KILL-SWITCH
 -----------------------------------------------------------
   "Revan, para todo" / "alto total" / "cancela todo" / "emergencia"
 
@@ -339,7 +417,7 @@ REGLA GENERAL:
 
 
 -----------------------------------------------------------
-23. INVESTIGAR TEMAS Y GUARDAR NOTAS EN MEMORIA
+27. INVESTIGAR TEMAS Y GUARDAR NOTAS EN MEMORIA
 -----------------------------------------------------------
   "Revan, investiga sobre los agujeros negros"
   "Revan, recuerda que mi cumpleaños es el 15 de marzo"
@@ -347,7 +425,7 @@ REGLA GENERAL:
 
 
 -----------------------------------------------------------
-24. INTERFAZ WEB DEDICADA DE CODER Y CREATIVE (SIN VOZ)
+28. INTERFAZ WEB DEDICADA DE CODER Y CREATIVE (SIN VOZ)
 -----------------------------------------------------------
   Además de usarlos por voz (secciones 2 y 3), Coder Agent y Creative
   Agent tienen su propia vista en el navegador, separada del chat
@@ -363,7 +441,7 @@ REGLA GENERAL:
 
 
 -----------------------------------------------------------
-25. PRODUCTIVIDAD / RENDIMIENTO EN VIVO (SIN VOZ)
+29. PRODUCTIVIDAD / RENDIMIENTO EN VIVO (SIN VOZ)
 -----------------------------------------------------------
     http://127.0.0.1:8000/modulos/training
 
@@ -371,10 +449,10 @@ REGLA GENERAL:
   mientras REVAN está encendido (no hay comando de voz para abrirlo; se
   deja abierto y se actualiza solo):
 
-  - CPU y RAM: uso real de tu equipo vía psutil.
-  - Actividad por agente: Coder Agent, Creative Agent y Electronics
+- CPU y RAM: uso real de tu equipo vía psutil.
+- Actividad por agente: Coder Agent, Creative Agent y Electronics
     (cuenta eventos reales del log de auditoría).
-  - Uso por módulo: las 8 acciones más usadas de REVAN (WhatsApp,
+- Uso por módulo: las 8 acciones más usadas de REVAN (WhatsApp,
     correo, red, mapas, etc.), también desde el log real.
 
   Nota: la categoría "Social" no aparece porque Discord todavía no está
@@ -382,7 +460,7 @@ REGLA GENERAL:
 
 
 -----------------------------------------------------------
-26. TODO LO DEMÁS = CONVERSACIÓN NORMAL
+30. TODO LO DEMÁS = CONVERSACIÓN NORMAL
 -----------------------------------------------------------
   Cualquier consulta o charla sin palabras clave operativas se envía a la
   inteligencia conversacional:
@@ -393,18 +471,22 @@ REGLA GENERAL:
  CONSEJOS TÁCTICOS
 ===========================================================
 - Sé específico con nombres de contactos, carpetas, lugares y apps.
-- Para confirmar o cancelar un WhatsApp, responde CORTO y directo
-  ("confirma", "envíalo", "dale", "cancela", "aborta") en vez de
-  meterlo dentro de una frase larga o decir solo "sí"/"no".
+- En El Taller 3D, describe las piezas en milímetros o proporciones
+  claras ("forja una base rectangular de 80x50 mm con dos postes") para
+  obtener geometrías más limpias listas para exportar a STL.
+- Para confirmar o cancelar un WhatsApp, código o comando serial,
+  responde CORTO y directo ("confirma", "envíalo", "dale", "cancela",
+  "aborta") en vez de meterlo dentro de una frase larga o decir solo
+  "sí"/"no".
 - Para confirmar o cancelar un correo, incluye la palabra "correo"
   ("confirma el correo" / "cancela el correo").
-- Tienes 60 segundos para confirmar un WhatsApp, correo o código antes de
-  que expire por seguridad.
+- Tienes 60 segundos para confirmar un WhatsApp, correo o código (y 45s
+  para comandos seriales) antes de que expiren por seguridad.
 - Si algo se sintió raro, di "para todo": es tu botón de pánico global.
 - Hay un límite de acciones por minuto por categoría (WhatsApp: 5,
   correo: 5, código: 5, imágenes: 5, documentos: 8, apps: 10) como
   protección contra loops.
-- Coder Agent y Creative Agent comparten la misma NVIDIA_NIM_API_KEY que
-  el resto de REVAN (y el mismo límite por minuto de tu cuenta NVIDIA);
-  si usas el chat intensamente y pides código o imágenes al mismo
-  tiempo, espera unos segundos entre solicitudes.
+- Coder Agent, Creative Agent, El Taller 3D y Análisis de Archivos
+  comparten la misma NVIDIA_NIM_API_KEY que el resto de REVAN; si usas
+  varios seguidos, espera unos segundos entre solicitudes para evitar
+  saturación por límite de peticiones por minuto.
