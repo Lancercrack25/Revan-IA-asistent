@@ -75,7 +75,6 @@ ultima_interaccion = 0
 TIEMPO_ATENCION = 18
 
 PALABRAS_CLAVE_ACCION = [
-    # --- Módulo de Aplicaciones & Archivos ---
     "virus", "antivirus", "pdf", "resume", "resumen", "escanea",
     "word", "excel", "documento", "archivo", "carpeta", "crea", "crear",
     "abre", "abrir", "navegador", "brave", "youtube", "video", "busca",
@@ -93,7 +92,6 @@ PALABRAS_CLAVE_ACCION = [
     "pausa", "pausar", "reanuda", "reanudar", "siguiente", "anterior", "silencia", "volumen",
     "nota", "notas", "consulta", "recuerdame", "mapa", "globo", "mundo", "explora", "explorar", "ubica", "ubicar",
     "lugar", "lugares", "destino", "destinos", "visitar", "viajar", "coordenadas",
-    # --- Módulo El Taller 3D & Archivos ---
     "taller", "forja", "forjar", "3d", "stl", "modelo", "pieza", "piezas", "cuarentena",
 ]
 
@@ -736,7 +734,6 @@ def _ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
                     return
             except Exception as err_wa:
                 print(f"[Modulo Telefono]: Error analizando comando: {err_wa}")
-
         # --- 6. MÓDULO CÁMARA Y CONTROL DE ESFERA ---
         palabras_iniciar_vigilancia = ["vigila la camara", "vigilancia", "mantente al pendiente de la camara"]
         palabras_detener_vigilancia = ["deja de vigilar", "deten la vigilancia", "detente de vigilar", "para de vigilar"]
@@ -760,7 +757,6 @@ def _ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
             else:
                 _hablar_y_mostrar("No había ninguna vigilancia activa, Señor.")
             return
-
         raices_control = ["control", "manipul", "mueve", "mover"]
         palabras_detener_intent = ["deja de", "deten", "detente", "para de", "suelta", "quita el control"]
 
@@ -783,7 +779,6 @@ def _ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
             else:
                 _hablar_y_mostrar("El control de esfera ya estaba activo, Señor.")
             return
-
         # --- 7. MÓDULO DE RED ---
         palabras_lista = orden_limpia_sin_acentos.split()
         es_consulta_velocidad = "velocidad" in orden_limpia_sin_acentos and any(
@@ -859,7 +854,6 @@ def _ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
             reproducir_sfx("modules", "redes")
             _hablar_y_mostrar(analizar_red())
             return
-
         # --- 7.5 MÓDULO EL TALLER 3D & ANÁLISIS DE ARCHIVOS ---
         es_comando_taller = bool(re.search(
             r"\b(el taller|abre el taller|abre taller|abrir taller|modo taller|diseno 3d|forja|forjar)\b",
@@ -868,7 +862,6 @@ def _ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
         if es_comando_taller:
             reproducir_sfx("modules", "Creative_asisstent")
             webbrowser.open("http://127.0.0.1:8000/modulos/taller")
-
             match_forja = re.search(
                 r"\b(?:forja|forjar)\s+(?:un|una|el|la)?\s*(.+)",
                 orden_limpia,
@@ -906,7 +899,6 @@ def _ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
                 f"Arrastre el documento para analizarlo con Windows Defender e inteligencia artificial."
             )
             return
-
         # --- 8. ENRUTAMIENTO A AGENTES / LLM ---
         sincronizar_estado_esfera("PROCESANDO", "#ffaa00")
         palabras_abrir_app = ["abre", "abrir", "inicia", "iniciar", "lanza", "lanzar"]
