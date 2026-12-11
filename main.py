@@ -91,8 +91,10 @@ PALABRAS_CLAVE_ACCION = [
     "componente", "pin", "voltaje", "circuito", "gpio", "rendimiento", "productividad", "cpu", "ram", "memoria",
     "reporte", "metricas", "optimiza", "recursos", "sistema", "forma", "revela", "muestrate", "apariencia", "holograma",
     "pausa", "pausar", "reanuda", "reanudar", "siguiente", "anterior", "silencia", "volumen",
-    "nota", "notas", "consulta", "recuerdame","mapa", "globo", "mundo", "explora", "explorar", "ubica", "ubicar",
+    "nota", "notas", "consulta", "recuerdame", "mapa", "globo", "mundo", "explora", "explorar", "ubica", "ubicar",
     "lugar", "lugares", "destino", "destinos", "visitar", "viajar", "coordenadas",
+    # --- Módulo El Taller 3D & Archivos ---
+    "taller", "forja", "forjar", "3d", "stl", "modelo", "pieza", "piezas", "cuarentena",
 ]
 
 _PATRON_PALABRAS_ACCION = re.compile(
@@ -292,6 +294,8 @@ def encender_sistemas():
     try:
         credenciales = cargar_credenciales() or {}
         api_key_nim = credenciales.get("NVIDIA_NIM_API_KEY", os.getenv("NVIDIA_NIM_API_KEY", ""))
+        if api_key_nim:
+            os.environ["NVIDIA_NIM_API_KEY"] = api_key_nim
         cerebro_ia = NimClient(api_key=api_key_nim)
         gemini_ia = GeminiClient()
         voz_ia = ElevenLabsClient()
@@ -854,6 +858,53 @@ def _ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
         if es_consulta_red:
             reproducir_sfx("modules", "redes")
             _hablar_y_mostrar(analizar_red())
+            return
+
+        # --- 7.5 MÓDULO EL TALLER 3D & ANÁLISIS DE ARCHIVOS ---
+        es_comando_taller = bool(re.search(
+            r"\b(el taller|abre el taller|abre taller|abrir taller|modo taller|diseno 3d|forja|forjar)\b",
+            orden_limpia_sin_acentos,
+        ))
+        if es_comando_taller:
+            reproducir_sfx("modules", "Creative_asisstent")
+            webbrowser.open("http://127.0.0.1:8000/modulos/taller")
+
+            match_forja = re.search(
+                r"\b(?:forja|forjar)\s+(?:un|una|el|la)?\s*(.+)",
+                orden_limpia,
+                flags=re.IGNORECASE,
+            )
+            if match_forja and match_forja.group(1).strip():
+                descripcion_3d = match_forja.group(1).strip()
+                sincronizar_estado_esfera("PROCESANDO", "#e8a864")
+                hablar_filler(f"Abriendo El Taller y forjando {descripcion_3d}, {titulo}...")
+                try:
+                    from src.Taller_modelos.disenador import disenar
+                    from src.Taller_modelos import almacen
+                    diseno = disenar(descripcion_3d)
+                    nombre_guardado = almacen.guardar(diseno)
+                    _hablar_y_mostrar(
+                        f"Modelo 3D '{nombre_guardado}' forjado y guardado en El Taller, {titulo}. "
+                        f"Puede abrirlo desde el menú ABRIR o editar sus piezas en la mesa."
+                    )
+                except Exception as err_taller:
+                    print(f"[Taller Voz Error]: {err_taller}")
+                    _hablar_y_mostrar(f"El Taller está abierto en pantalla, {titulo}, listo para recibir su descripción.")
+            else:
+                _hablar_y_mostrar(f"Mesa holográfica de El Taller desplegada, {titulo}.")
+            return
+
+        es_comando_archivos = bool(re.search(
+            r"\b(abre archivos|abre el modulo de archivos|abrir archivos|analizar archivo|analiza un archivo|escanear pdf|escanea un pdf|cuarentena)\b",
+            orden_limpia_sin_acentos,
+        ))
+        if es_comando_archivos:
+            reproducir_sfx("modules", "Open")
+            webbrowser.open("http://127.0.0.1:8000/modulos/archivos")
+            _hablar_y_mostrar(
+                f"Módulo de Archivos y Cuarentena abierto, {titulo}. "
+                f"Arrastre el documento para analizarlo con Windows Defender e inteligencia artificial."
+            )
             return
 
         # --- 8. ENRUTAMIENTO A AGENTES / LLM ---
