@@ -20,7 +20,6 @@
                 actualizarTelemetria(origenBase.lat, origenBase.lng, "GPS LOCAL SINCRONIZADO");
             },
             () => {
-                // Si se niega permiso en el navegador, usará destino.origen (IP backend)
             },
             { enableHighAccuracy: false, timeout: 6000, maximumAge: 300000 }
         );
@@ -260,7 +259,6 @@
         animarTarjetaSpring(true);
         actualizarPanelClima(destino.clima_zona);
     }
-
     window.proyectarDestinoEnGlobo = function (rawPayload) {
         const destino = rawPayload && rawPayload.destino ? rawPayload.destino : rawPayload;
         if (!destino || typeof destino.lat !== "number") return;
