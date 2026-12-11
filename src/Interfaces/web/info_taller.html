@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>REVAN // El Taller 3D</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Orbitron:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles/info_taller.css?v=3" />
+</head>
+<body>
+  <!-- LIENZO 3D A PANTALLA COMPLETA -->
+  <div id="mesa" aria-label="Mesa holográfica 3D"></div>
+  <div class="vignette-overlay" aria-hidden="true"></div>
+
+  <!-- BARRA SUPERIOR HUD -->
+  <header class="hud-header" data-motion="header">
+    <div class="header-left">
+      <a href="/" class="btn-back" data-tactile>
+        <span>←</span>
+        <span>DASHBOARD</span>
+      </a>
+
+      <div class="brand-block">
+        <div class="forge-emblem" aria-hidden="true">
+          <div class="forge-ring"></div>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2" />
+            <line x1="12" y1="22" x2="12" y2="15.5" />
+            <polyline points="22 8.5 12 15.5 2 8.5" />
+          </svg>
+        </div>
+        <div>
+          <div class="brand-row">
+            <h1>EL TALLER</h1>
+            <span class="badge-3d">CAD // 3D</span>
+          </div>
+          <div class="project-status">
+            <span class="status-led" id="statusLed"></span>
+            <span id="titulo">Mesa vacía</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="header-right">
+      <div class="telemetry-pill" id="telemetryPill">
+        <span id="telemetryPieces">0 PIEZAS</span>
+        <span class="sep">|</span>
+        <span id="telemetryDims">0 × 0 × 0 mm</span>
+      </div>
+
+      <div class="camera-controls" role="group" aria-label="Vistas de cámara">
+        <button type="button" class="cam-btn active" data-cam="iso" data-tactile>ISO</button>
+        <button type="button" class="cam-btn" data-cam="front" data-tactile>FRONTAL</button>
+        <button type="button" class="cam-btn" data-cam="top" data-tactile>SUPERIOR</button>
+        <button type="button" class="cam-btn" id="btnAutoOrbit" data-tactile title="Rotación orbital automática">ORBITAR</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- NOTIFICACIÓN FLOTANTE -->
+  <div class="hud-toast hidden" id="hudToast" hidden>
+    <span class="toast-dot"></span>
+    <span id="hudToastText">Listo</span>
+  </div>
+
+  <!-- GUÍA CENTRAL CUANDO LA MESA ESTÁ VACÍA -->
+  <div class="empty-reticle" id="emptyReticle">
+    <div class="reticle-ring"></div>
+    <div class="reticle-label">MESA DE FORJA LISTA</div>
+    <div class="reticle-sub">Describe un objeto abajo o elige una plantilla rápida para modelarlo en 3D</div>
+    <div class="quick-prompts">
+      <button type="button" class="quick-chip" data-tactile data-orden="Un soporte ergonómico inclinado para celular con base ancha">Soporte celular</button>
+      <button type="button" class="quick-chip" data-tactile data-orden="Un cohete espacial estilizado con 4 aletas y base de lanzamiento">Cohete espacial</button>
+      <button type="button" class="quick-chip" data-tactile data-orden="Una torreta robótica futurista sobre pedestal circular">Torreta orbital</button>
+      <button type="button" class="quick-chip" data-tactile data-orden="Un organizador de escritorio modular con portalápices cilíndrico y bandeja">Organizador</button>
+    </div>
+  </div>
+
+  <!-- INSPECTOR DERECHO -->
+  <aside class="inspector-dock" id="inspectorDock" data-motion="aside">
+    <div class="panel-header">
+      <span class="kicker">ENSAMBLAJE</span>
+      <span class="piece-counter" id="pieceCounter">0</span>
+    </div>
+
+    <ul id="piezas" class="piece-list"></ul>
+
+    <div id="editor" class="editor-card hidden" hidden>
+      <div class="editor-title-row">
+        <span class="kicker">PROPIEDADES DE PIEZA</span>
+        <span class="selected-tag" id="selectedPieceName">#1</span>
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">MEDIDAS (mm)</span>
+        <div class="xyz-grid">
+          <label class="axis-input"><span>X</span><input data-k="medidas" data-i="0" type="number" step="0.5" min="0.5" /></label>
+          <label class="axis-input"><span>Y</span><input data-k="medidas" data-i="1" type="number" step="0.5" min="0.5" /></label>
+          <label class="axis-input"><span>Z</span><input data-k="medidas" data-i="2" type="number" step="0.5" min="0.5" /></label>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">POSICIÓN (mm)</span>
+        <div class="xyz-grid">
+          <label class="axis-input"><span>X</span><input data-k="posicion" data-i="0" type="number" step="1" /></label>
+          <label class="axis-input"><span>Y</span><input data-k="posicion" data-i="1" type="number" step="1" /></label>
+          <label class="axis-input"><span>Z</span><input data-k="posicion" data-i="2" type="number" step="1" /></label>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <span class="field-label">ROTACIÓN (°)</span>
+        <div class="xyz-grid">
+          <label class="axis-input"><span>X</span><input data-k="rotacion" data-i="0" type="number" step="5" /></label>
+          <label class="axis-input"><span>Y</span><input data-k="rotacion" data-i="1" type="number" step="5" /></label>
+          <label class="axis-input"><span>Z</span><input data-k="rotacion" data-i="2" type="number" step="5" /></label>
+        </div>
+      </div>
+
+      <div class="color-row">
+        <span class="field-label">ACABADO</span>
+        <div class="swatches" id="colorSwatches">
+          <button type="button" class="swatch" data-color="#e8a864" style="--c:#e8a864" title="Cobre Anodizado"></button>
+          <button type="button" class="swatch" data-color="#7c83ff" style="--c:#7c83ff" title="Iris Eléctrico"></button>
+          <button type="button" class="swatch" data-color="#ff5a4f" style="--c:#ff5a4f" title="Bermellón Óxido"></button>
+          <button type="button" class="swatch" data-color="#34d399" style="--c:#34d399" title="Menta Mineral"></button>
+          <button type="button" class="swatch" data-color="#f3efe6" style="--c:#f3efe6" title="Titanio Alabastro"></button>
+          <input data-k="color" type="color" class="color-picker" title="Color personalizado" />
+        </div>
+      </div>
+
+      <button type="button" id="quitar" class="btn-danger" data-tactile>QUITAR PIEZA</button>
+    </div>
+  </aside>
+
+  <!-- CONSOLA INFERIOR DE FORJA -->
+  <footer class="forge-dock" data-motion="footer">
+    <div class="prompt-box">
+      <span class="prompt-prefix">&gt;_</span>
+      <input
+        id="orden"
+        type="text"
+        maxlength="1000"
+        placeholder="Describe qué forjar o cómo modificar el diseño actual..."
+        autocomplete="off"
+      />
+      <button type="button" id="crear" class="btn-forge" data-tactile>
+        <span class="forge-sheen" aria-hidden="true"></span>
+        <span id="crearTexto">FORJAR</span>
+      </button>
+    </div>
+
+    <div class="tools-bar">
+      <button type="button" id="despiece" class="tool-btn" data-tactile>DESPIECE</button>
+      <button type="button" id="deshacer" class="tool-btn" data-tactile>DESHACER</button>
+      <button type="button" id="nuevo" class="tool-btn" data-tactile>NUEVO</button>
+      <span class="divider" aria-hidden="true"></span>
+      <button type="button" id="guardar" class="tool-btn" data-tactile>GUARDAR</button>
+      <select id="guardados" class="tool-select" aria-label="Abrir diseño guardado">
+        <option value="">ABRIR...</option>
+      </select>
+      <button type="button" id="stl" class="tool-btn accent" data-tactile>EXPORTAR STL</button>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script type="module" src="/static/info_taller.js?v=3"></script>
+</body>
+</html>

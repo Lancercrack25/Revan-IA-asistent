@@ -240,6 +240,7 @@ function setupModuleNavigation() {
         'btn-social': '/modulos/social',
         'btn-inspector': '/modulos/inspector',
         'btn-electronics': '/modulos/electronics',
+        'btn-taller': '/modulos/taller',
         'btn-archivos': '/modulos/archivos'
     };
 

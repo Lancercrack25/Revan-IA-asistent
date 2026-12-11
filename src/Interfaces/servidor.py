@@ -1,4 +1,5 @@
 import os
+import sys
 import json
 import asyncio
 import uvicorn
@@ -8,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
+from starlette.concurrency import run_in_threadpool
 
 conexiones_activas: set[WebSocket] = set()
 loop_real_servidor = None
@@ -19,6 +21,16 @@ ORIGENES_PERMITIDOS = {
     "http://127.0.0.1:8000",
     "http://localhost:8000",
 }
+
+
+def _resolver_raiz_src() -> str:
+    """Devuelve la ruta de src/ tanto en desarrollo como en binario compilado."""
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        ruta_bundle = os.path.join(meipass, "src")
+        if os.path.isdir(ruta_bundle):
+            return ruta_bundle
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def _resolver_carpeta_creatividad() -> str:
@@ -51,10 +63,10 @@ app.add_middleware(
     allow_headers=["Content-Type", "X-Revan"],
 )
 
-# Mapeo Absoluto Adaptado al Árbol de Trabajo Real
-CARPETA_INTERFACES = os.path.dirname(os.path.abspath(__file__))
+# Mapeo Absoluto Adaptado al Árbol de Trabajo Real y Empaquetado
+RAIZ_SRC = _resolver_raiz_src()
+CARPETA_INTERFACES = os.path.join(RAIZ_SRC, "Interfaces")
 CARPETA_WEB = os.path.join(CARPETA_INTERFACES, "web")
-RAIZ_SRC = os.path.dirname(CARPETA_INTERFACES)
 CARPETA_STYLES = os.path.join(RAIZ_SRC, "Gui", "styles")
 CARPETA_SOUNDS = os.path.join(RAIZ_SRC, "Sounds")
 CARPETA_CREATIVIDAD = _resolver_carpeta_creatividad()
@@ -83,6 +95,15 @@ def servir_html_modulo(nombre_archivo: str):
         content=f"<h1>Error: {nombre_archivo} no encontrado en src/Interfaces/web</h1>",
         status_code=404,
     )
+
+
+# --- EL TALLER: /modulos/taller y /api/taller ---
+try:
+    from src.Taller_modelos.rutas import router as router_taller
+except ImportError:
+    from src.Taller_modelos import router as router_taller
+
+app.include_router(router_taller)
 
 
 class SolicitudDestinoMundo(BaseModel):
@@ -152,7 +173,12 @@ async def analizar_archivo_api(
     if len(datos) > MAX_BYTES:
         raise HTTPException(status_code=413, detail="El archivo supera el límite de 25 MB.")
 
-    respuesta = ingresar(datos=datos, nombre=nombre, pregunta=pregunta)
+    respuesta = await run_in_threadpool(
+        ingresar,
+        datos=datos,
+        nombre=nombre,
+        pregunta=pregunta,
+    )
     return {"ok": True, "respuesta": respuesta}
 
 
@@ -224,7 +250,8 @@ async def info_world():
 @app.post("/api/world-explorer/buscar")
 async def api_buscar_destino_mundo(body: SolicitudDestinoMundo):
     from src.Maps.explorer_service import buscar_y_preparar_destino
-    resultado = buscar_y_preparar_destino(
+    resultado = await run_in_threadpool(
+        buscar_y_preparar_destino,
         lugar=body.lugar,
         motivo=body.motivo,
         pais_o_zona=body.pais_o_zona,
