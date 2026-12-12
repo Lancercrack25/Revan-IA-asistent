@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>REVAN // LA SALA DEL CONSEJO</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <link rel="stylesheet" href="/styles/info_sala.css" />
+    <script type="module" src="/static/info_sala.js"></script>
+</head>
+<body>
+    <div class="sala-grid-bg" aria-hidden="true"></div>
+    <div class="ambient-glow" aria-hidden="true"></div>
+
+    <header class="sala-header" data-motion="header">
+        <a href="/" class="btn-volver" data-tactile>
+            <i class="fa-solid fa-arrow-left"></i>
+            <span>DASHBOARD</span>
+        </a>
+
+        <div class="sala-title">
+            <span class="tag-protocol">MINDSCAPE // MULTI-AGENT COUNCIL</span>
+            <h1>LA SALA DEL CONSEJO</h1>
+        </div>
+
+        <div class="sala-controls-top">
+            <label class="rondas-label" for="select-rondas">
+                <span>RONDAS</span>
+                <select id="select-rondas">
+                    <option value="1">1 · Rápida</option>
+                    <option value="2" selected>2 · Debate</option>
+                    <option value="3">3 · Profunda</option>
+                </select>
+            </label>
+            <div id="sala-status-pill" class="status-pill">
+                <span class="status-dot"></span>
+                <span id="sala-status-text">EN ESPERA</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="sala-layout">
+        <!-- ESCENARIO HOLOGRÁFICO (ESTILO VISIONQUEST) -->
+        <section class="mindscape-stage spotlight-surface" data-motion="panel">
+            <!-- Nivel superior aislado: Firewall / Security (estilo Ultron tras el cortafuegos) -->
+            <div class="firewall-loft" id="firewall-loft">
+                <div class="firewall-laser-grid" aria-hidden="true"></div>
+                <div class="loft-info">
+                    <span class="loft-label"><i class="fa-solid fa-lock"></i> NIVEL AISLADO // CONTENCIÓN FIREWALL</span>
+                    <small class="loft-sub">Subrutina confinada de auditoría hostil</small>
+                </div>
+                <div id="slot-security" class="loft-slot"></div>
+            </div>
+
+            <!-- Mesa Táctica Central -->
+            <div class="council-arena" id="council-arena">
+                <svg id="neural-beams" class="neural-beams" aria-hidden="true"></svg>
+
+                <div class="holo-table" id="holo-table">
+                    <div class="table-ring outer"></div>
+                    <div class="table-ring mid"></div>
+                    <div class="table-ring inner"></div>
+                    <div id="table-pulse" class="table-pulse"></div>
+                    <div id="table-core" class="table-core">
+                        <span id="core-speaker-tag" class="core-label">NÚCLEO DE DELIBERACIÓN</span>
+                        <p id="active-topic-display">Plantea un dilema o arquitectura abajo para convocar a los agentes.</p>
+                    </div>
+                </div>
+
+                <!-- Nodos radiales alrededor de la mesa -->
+                <div id="ring-agents" class="ring-agents"></div>
+            </div>
+
+            <!-- Barra selectora de subrutinas activas -->
+            <div class="roster-footer">
+                <span class="roster-caption">SUBRUTINAS EN MESA:</span>
+                <div class="roster-bar" id="roster-toggles"></div>
+            </div>
+        </section>
+
+        <!-- PANEL DERECHO: TRANSCRIPCIÓN EN VIVO Y RESOLUCIÓN -->
+        <aside class="council-feed spotlight-surface" data-motion="panel">
+            <div class="feed-header">
+                <span><i class="fa-solid fa-wave-square"></i> TRANSCRIPCIÓN DEL CONSEJO</span>
+                <div class="feed-tools">
+                    <button id="btn-copiar-veredicto" type="button" title="Copiar resolución" hidden data-tactile>
+                        <i class="fa-regular fa-copy"></i>
+                    </button>
+                    <button id="btn-limpiar-sala" type="button" title="Despejar mesa" data-tactile>
+                        <i class="fa-solid fa-rotate-right"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div id="feed-messages" class="feed-messages">
+                <div class="empty-feed" id="empty-feed">
+                    <i class="fa-solid fa-users-viewfinder empty-icon"></i>
+                    <p>Elige qué agentes participan en la mesa y plantea un reto técnico, creativo o de seguridad.</p>
+                    <div class="quick-prompts" id="quick-prompts">
+                        <button type="button" class="quick-chip" data-prompt="Diseñemos un sistema de respaldo automático sin frenar el rendimiento de REVAN">
+                            Arquitectura de respaldo
+                        </button>
+                        <button type="button" class="quick-chip" data-prompt="¿Qué riesgos tiene abrir puertos locales y cómo blindamos el servidor?">
+                            Auditoría de seguridad
+                        </button>
+                        <button type="button" class="quick-chip" data-prompt="Propongan un módulo físico con ESP32 integrado al dashboard 3D">
+                            Proyecto hardware + 3D
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Indicador de procesamiento del turno actual -->
+            <div id="thinking-banner" class="thinking-banner" hidden>
+                <span class="pulse-bars"><i></i><i></i><i></i></span>
+                <span id="thinking-text">Los agentes están deliberando...</span>
+            </div>
+
+            <!-- Acciones post-veredicto -->
+            <div id="verdict-actions" class="verdict-actions" hidden>
+                <button id="btn-enviar-coder" type="button" class="action-chip cyan" data-tactile>
+                    <i class="fa-solid fa-code"></i> IMPLEMENTAR EN CODER
+                </button>
+                <button id="btn-enviar-taller" type="button" class="action-chip amber" data-tactile>
+                    <i class="fa-solid fa-cube"></i> FORJAR EN TALLER 3D
+                </button>
+            </div>
+        </aside>
+    </main>
+
+    <footer class="sala-footer" data-motion="footer">
+        <div class="prompt-bar">
+            <i class="fa-solid fa-terminal prompt-icon"></i>
+            <input
+                id="sala-tema-input"
+                type="text"
+                maxlength="800"
+                placeholder="Plantea un problema, idea o arquitectura para que los agentes lo debatan..."
+                autocomplete="off"
+            />
+            <button id="btn-convocar" type="button" data-tactile>
+                <i class="fa-solid fa-bolt"></i>
+                <span>CONVOCAR CONSEJO</span>
+            </button>
+        </div>
+    </footer>
+</body>
+</html>
