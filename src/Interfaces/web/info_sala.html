@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>REVAN // MINDSCAPE 3D — CITADEL COUNCIL</title>
+    <title>REVAN // MINDSCAPE CITADEL 3D</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
@@ -20,7 +20,7 @@
         </a>
 
         <div class="sala-title">
-            <span class="tag-protocol">MINDSCAPE CITADEL 3D // MULTI-AGENT NEURAL HABITAT</span>
+            <span class="tag-protocol">MINDSCAPE CITADEL // NEURAL WAR ROOM 3D</span>
             <h1>LA SALA DE AGENTES</h1>
         </div>
 
@@ -43,13 +43,13 @@
             </label>
             <div id="sala-status-pill" class="status-pill">
                 <span class="status-dot"></span>
-                <span id="sala-status-text">CITADEL 3D EN LÍNEA</span>
+                <span id="sala-status-text">NÚCLEO 3D SINCRONIZADO</span>
             </div>
         </div>
     </header>
 
-    <main class="sala-layout">
-        <!-- ESCENARIO 3D THREE.JS + BLOOM + HUD PROYECTADO -->
+    <main class="sala-layout" id="sala-layout">
+        <!-- ESCENARIO 3D THREE.JS + SHADERS FRESNEL + HUD PROYECTADO -->
         <section class="mindscape-stage" data-motion="panel">
             <div class="stage-hud-top">
                 <div class="stage-mode-group">
@@ -65,17 +65,23 @@
                 </div>
 
                 <div class="camera-presets">
-                    <button type="button" class="cam-btn active" data-cam="panoramica" title="Vista general 3D">
-                        <i class="fa-solid fa-video"></i> PANORÁMICA
+                    <button type="button" class="cam-btn active" data-cam="panoramica" title="Plano heroico general">
+                        <i class="fa-solid fa-video"></i> HEROICA
                     </button>
-                    <button type="button" class="cam-btn" data-cam="mesa" title="Enfocar mesa central">
+                    <button type="button" class="cam-btn" data-cam="mesa" title="Mesa holográfica central">
                         <i class="fa-solid fa-bullseye"></i> MESA
                     </button>
-                    <button type="button" class="cam-btn" data-cam="firewall" title="Enfocar celda superior">
+                    <button type="button" class="cam-btn" data-cam="firewall" title="Torre de contención Firewall">
                         <i class="fa-solid fa-lock"></i> FIREWALL
                     </button>
-                    <button id="btn-auto-cam" type="button" class="cam-btn active" title="Seguir automáticamente al hablante">
+                    <button id="btn-cine-tour" type="button" class="cam-btn" title="Órbita cinematográfica automática">
+                        <i class="fa-solid fa-film"></i> TOUR CINE
+                    </button>
+                    <button id="btn-auto-cam" type="button" class="cam-btn active" title="Enfocar automáticamente al hablante">
                         <i class="fa-solid fa-wand-magic-sparkles"></i> AUTO-CAM
+                    </button>
+                    <button id="btn-toggle-feed" type="button" class="cam-btn" title="Expandir o contraer vista 3D">
+                        <i class="fa-solid fa-expand"></i>
                     </button>
                 </div>
             </div>
@@ -83,19 +89,25 @@
             <div class="canvas-wrapper" id="canvas-wrapper">
                 <canvas id="mindscape-3d-canvas"></canvas>
 
+                <!-- Telemetría táctica en esquina superior izquierda -->
+                <div class="hud-telemetry-corner" id="hud-telemetria">
+                    <span><i class="fa-solid fa-microchip"></i> NODOS: 6/6 ACTIVOS</span>
+                    <span id="hud-reactor-state"><i class="fa-solid fa-bolt"></i> REACTOR: NOMINAL</span>
+                </div>
+
                 <!-- Capa 2D proyectada desde coordenadas 3D -->
                 <div id="projected-hud-layer" class="projected-hud-layer"></div>
 
                 <!-- Ficha inspectora al clicar un avatar 3D -->
                 <div id="agent-inspector-card" class="agent-inspector-card" hidden>
                     <div class="inspector-head">
-                        <span id="insp-badge" class="insp-badge">AVATAR 3D</span>
+                        <span id="insp-badge" class="insp-badge">CONSTRUCTO 3D</span>
                         <button id="insp-close" type="button" aria-label="Cerrar">&times;</button>
                     </div>
                     <h3 id="insp-name">REVAN</h3>
                     <p id="insp-role" class="insp-role">Núcleo Síntesis</p>
                     <div class="insp-state">
-                        <span>ACTIVIDAD:</span>
+                        <span>ESTADO:</span>
                         <strong id="insp-activity">Calibrando núcleo...</strong>
                     </div>
                     <p id="insp-spec" class="insp-spec"></p>
@@ -118,7 +130,7 @@
         </section>
 
         <!-- PANEL DERECHO: TRANSCRIPCIÓN DEL CONSEJO -->
-        <aside class="council-feed" data-motion="panel">
+        <aside class="council-feed" id="council-feed" data-motion="panel">
             <div class="feed-header">
                 <span><i class="fa-solid fa-wave-square"></i> TRANSCRIPCIÓN DEL CONSEJO</span>
                 <div class="feed-tools">
@@ -134,7 +146,7 @@
             <div id="feed-messages" class="feed-messages">
                 <div class="empty-feed" id="empty-feed">
                     <i class="fa-solid fa-atom empty-icon"></i>
-                    <p>Ciudadela 3D activa. Los agentes operan en sus terminales holográficas; escribe un dilema abajo para convocarlos al centro.</p>
+                    <p>Ciudadela Neural en línea. Plantea un reto estratégico abajo para reunir a los avatares alrededor del proyector central.</p>
                     <div class="quick-prompts">
                         <button type="button" class="quick-chip" data-prompt="Diseñemos un sistema de respaldo automático sin frenar el rendimiento de REVAN">
                             Arquitectura de respaldo

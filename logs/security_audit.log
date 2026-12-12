@@ -178,3 +178,5 @@
 {"timestamp": "2026-12-10 23:30:18", "nivel": "INFO", "modulo": "verificacion_permisos", "accion": "chequeo_arranque", "resultado": "Todos los archivos sensibles presentes están OK.", "detalles": {}}
 {"timestamp": "2026-12-10 23:42:57", "nivel": "INFO", "modulo": "verificacion_permisos", "accion": "chequeo_arranque", "resultado": "Todos los archivos sensibles presentes están OK.", "detalles": {}}
 {"timestamp": "2026-12-11 19:22:22", "nivel": "INFO", "modulo": "verificacion_permisos", "accion": "chequeo_arranque", "resultado": "Todos los archivos sensibles presentes están OK.", "detalles": {}}
+{"timestamp": "2026-12-11 19:48:58", "nivel": "INFO", "modulo": "sala_agentes", "accion": "deliberar_consejo", "resultado": "Tema: hackear la universidad (6 intervenciones)", "detalles": {}}
+{"timestamp": "2026-12-11 19:50:39", "nivel": "INFO", "modulo": "sala_agentes", "accion": "deliberar_consejo", "resultado": "Tema: hackear el overwatch a mi amigo jona (10 intervenciones)", "detalles": {}}
