@@ -70,6 +70,20 @@
 
     const $ = (id) => document.getElementById(id);
 
+    function extraerTextoTurno(turno) {
+        if (!turno || typeof turno !== "object") return "(Sin respuesta del modelo)";
+        const raw =
+            turno.texto ??
+            turno.mensaje ??
+            turno.contenido ??
+            turno.respuesta ??
+            turno.content ??
+            turno.text ??
+            "";
+        const limpio = String(raw).trim();
+        return limpio || "(El modelo no devolvió texto para este turno)";
+    }
+
     // --- 1. AUDIO PROCEDURAL SCI-FI + VOCES POR AGENTE ---
     const audioSystem = {
         ctx: null,
@@ -118,7 +132,7 @@
             if (!this.vozEnabled || typeof window === "undefined" || !("speechSynthesis" in window)) return;
             try {
                 window.speechSynthesis.cancel();
-                const utter = new SpeechSynthesisUtterance(texto.slice(0, 260));
+                const utter = new SpeechSynthesisUtterance(texto.slice(0, 280));
                 utter.lang = "es-MX";
                 const perfiles = {
                     revan: { pitch: 0.94, rate: 1.04 },
@@ -211,7 +225,6 @@
         const cx = size / 2;
         const cy = size / 2;
 
-        // Fondo semitransparente para ver el reactor inferior
         const bg = ctx.createRadialGradient(cx, cy, 30, cx, cy, size * 0.48);
         bg.addColorStop(0, "rgba(8, 34, 72, 0.72)");
         bg.addColorStop(0.55, "rgba(4, 16, 38, 0.84)");
@@ -219,7 +232,6 @@
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, size, size);
 
-        // Malla hexagonal de precisión
         const r = 26;
         const dx = r * 1.5;
         const dy = r * Math.sqrt(3);
@@ -246,7 +258,6 @@
             }
         }
 
-        // Anillos de calibración orbital
         [115, 225, 345, 468].forEach((rad, idx) => {
             ctx.save();
             ctx.strokeStyle = idx % 2 === 0 ? "rgba(0, 240, 255, 0.65)" : "rgba(56, 189, 248, 0.35)";
@@ -258,7 +269,6 @@
             ctx.restore();
         });
 
-        // Pistas energéticas radiales hacia cada estación
         ctx.strokeStyle = "rgba(0, 240, 255, 0.36)";
         ctx.lineWidth = 2.2;
         for (let i = 0; i < 8; i++) {
@@ -432,7 +442,6 @@
         },
     ];
 
-    // Cámara heroica más baja y cercana para sentir monumentalidad 3D
     const CAM_PRESETS = {
         panoramica: { pos: [0, 4.9, 10.8], target: [0, 1.35, -0.8] },
         mesa: { pos: [0, 3.3, 4.9], target: [0, 1.35, 0] },
@@ -498,7 +507,6 @@
         renderer.toneMapping = THREE.ReinhardToneMapping;
         renderer.toneMappingExposure = 1.45;
 
-        // Post-procesado Neon Bloom equilibrado
         if (
             typeof THREE.EffectComposer === "function" &&
             typeof THREE.RenderPass === "function" &&
@@ -541,7 +549,6 @@
             });
         }
 
-        // Iluminación dramática
         scene.add(new THREE.HemisphereLight(0x38bdf8, 0x050c1d, 1.3));
 
         const dirLight = new THREE.DirectionalLight(0xe0f2fe, 1.25);
@@ -559,7 +566,6 @@
         construirAvatares3D(THREE);
         construirParticulasEspacio(THREE);
 
-        // Onda expansiva en el suelo
         const swGeo = new THREE.RingGeometry(0.4, 0.78, 64).rotateX(-Math.PI / 2);
         shockwaveMat = new THREE.MeshBasicMaterial({
             color: 0x00f0ff,
@@ -571,7 +577,6 @@
         shockwaveMesh.position.y = 0.04;
         scene.add(shockwaveMesh);
 
-        // Marcador de destino en el piso
         destinoMarkerGroup = new THREE.Group();
         const ringGeo = new THREE.RingGeometry(0.28, 0.42, 32).rotateX(-Math.PI / 2);
         const ringMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff, side: THREE.DoubleSide, transparent: true, opacity: 0 });
@@ -580,7 +585,6 @@
         destinoMarkerGroup.userData = { mat: ringMat, vida: 0 };
         scene.add(destinoMarkerGroup);
 
-        // Arco curvo de plasma entre el hablante y el núcleo central
         arcoConexionMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.92 });
         arcoConexionMesh = new THREE.Mesh(new THREE.BufferGeometry(), arcoConexionMat);
         arcoConexionMesh.visible = false;
@@ -621,7 +625,6 @@
     function construirArquitecturaCiudadela(THREE) {
         const texPiso = crearTexturaPisoCristal(THREE);
 
-        // 1. Plataforma principal de cristal táctico semitransparente
         const platGeo = new THREE.CylinderGeometry(8.9, 9.2, 0.16, 64);
         const platMat = new THREE.MeshStandardMaterial({
             map: texPiso,
@@ -637,7 +640,6 @@
         plataforma.position.y = -0.08;
         scene.add(plataforma);
 
-        // Aro exterior doble del borde
         const borde1 = new THREE.Mesh(
             new THREE.TorusGeometry(8.92, 0.06, 12, 96).rotateX(Math.PI / 2),
             new THREE.MeshBasicMaterial({ color: 0x00f0ff })
@@ -652,7 +654,6 @@
         borde2.position.y = -0.15;
         scene.add(borde2);
 
-        // 2. Abismo del reactor debajo del piso de cristal
         turbinasReactor = [];
         [
             { r: 6.2, y: -1.4, color: 0x0088ff, speed: 0.35 },
@@ -669,7 +670,6 @@
             turbinasReactor.push(ring);
         });
 
-        // 3. 10 Columnas perimetrales con nodos emisivos y sprites glow
         const pilarGeo = new THREE.CylinderGeometry(0.045, 0.085, 5.8, 8);
         const pilarMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.25 });
         const capGeo = new THREE.OctahedronGeometry(0.2, 0);
@@ -693,7 +693,6 @@
             scene.add(glow);
         }
 
-        // 4. Anillos Astrolabio Gigantes rodeando la sala en altura
         astrolabioExt = new THREE.Mesh(
             new THREE.TorusGeometry(11.8, 0.035, 8, 96),
             new THREE.MeshBasicMaterial({ color: 0x0088ff, transparent: true, opacity: 0.28 })
@@ -710,7 +709,6 @@
         astrolabioInt.rotation.set(Math.PI * 0.56, 0.2, 0);
         scene.add(astrolabioInt);
 
-        // 5. Haz de luz volumétrico (God Ray) descendente sobre la mesa central
         const godRay = new THREE.Mesh(
             new THREE.CylinderGeometry(0.9, 2.3, 8.5, 32, 1, true),
             new THREE.MeshBasicMaterial({
@@ -729,7 +727,6 @@
     function construirMesaCentral3D(THREE) {
         const grupoMesa = new THREE.Group();
 
-        // Pedestal escalonado con shader Fresnel
         const pedMat = crearMaterialFresnel(THREE, 0x00f0ff, { baseColor: 0x040d20, rimPower: 2.2, intensity: 1.1 });
         const base1 = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.85, 0.25, 36), pedMat);
         base1.position.y = 0.125;
@@ -739,7 +736,6 @@
         base2.position.y = 0.45;
         grupoMesa.add(base2);
 
-        // Disco holográfico
         const disco = new THREE.Mesh(
             new THREE.CylinderGeometry(1.72, 1.72, 0.04, 48),
             new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.2 })
@@ -747,7 +743,6 @@
         disco.position.y = 0.7;
         grupoMesa.add(disco);
 
-        // Anillos orbitales de la mesa
         mesaAnilloExt = new THREE.Mesh(
             new THREE.TorusGeometry(1.75, 0.032, 10, 64).rotateX(Math.PI / 2),
             new THREE.MeshBasicMaterial({ color: 0x00f0ff })
@@ -762,7 +757,6 @@
         mesaAnilloInt.position.y = 0.86;
         grupoMesa.add(mesaAnilloInt);
 
-        // Ecualizador circular 3D de 24 barras sobre la mesa
         eqBarrasMesa = [];
         const barGeo = new THREE.BoxGeometry(0.055, 0.22, 0.055);
         for (let i = 0; i < 24; i++) {
@@ -775,7 +769,6 @@
             eqBarrasMesa.push(bar);
         }
 
-        // Núcleo holográfico compuesto + halo luminoso
         nucleoMesaMesh = new THREE.Mesh(
             new THREE.OctahedronGeometry(0.28, 1),
             new THREE.MeshBasicMaterial({ color: 0xffffff })
@@ -820,7 +813,6 @@
         aroSup.position.y = 2.18;
         celdaFirewallGroup.add(aroSup);
 
-        // Barrotes láser rojos
         laserBarsGroup = new THREE.Group();
         const barGeo = new THREE.CylinderGeometry(0.018, 0.018, 2.08, 6);
         const numBars = 18;
@@ -837,7 +829,6 @@
         }
         celdaFirewallGroup.add(laserBarsGroup);
 
-        // Rayos eléctricos dinámicos dentro de la celda de Firewall
         rayosFirewall = [];
         for (let r = 0; r < 3; r++) {
             const pts = Array.from({ length: 7 }, (_, k) => new THREE.Vector3(0, 0.15 + k * 0.33, 0));
@@ -857,7 +848,6 @@
         arcosFirewallGroup.add(arc1);
         celdaFirewallGroup.add(arcosFirewallGroup);
 
-        // Rieles verticales + haz volumétrico carmesí
         const rielGeo = new THREE.CylinderGeometry(0.025, 0.025, 6.2, 8);
         const rielMat = new THREE.MeshBasicMaterial({ color: 0xff0055, transparent: true, opacity: 0.35 });
         [-1.5, 1.5].forEach((rx) => {
@@ -923,7 +913,6 @@
         const root = new THREE.Group();
         const colorHex = new THREE.Color(ag.color);
 
-        // Material Fresnel holográfico para cada agente
         const armorMat = crearMaterialFresnel(THREE, ag.color, {
             baseColor: 0x061229,
             rimPower: 1.85,
@@ -932,7 +921,6 @@
         const neonMat = new THREE.MeshBasicMaterial({ color: colorHex });
         const whiteCoreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
 
-        // Doble anillo holográfico bajo los pies
         const anilloBase = new THREE.Mesh(
             new THREE.RingGeometry(0.38, 0.49, 32).rotateX(-Math.PI / 2),
             new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
@@ -943,7 +931,6 @@
         const rig = new THREE.Group();
         root.add(rig);
 
-        // Piernas esculpidas con botas energéticas
         const legGeo = new THREE.CylinderGeometry(0.072, 0.052, 0.56, 10);
         const legL = new THREE.Mesh(legGeo, armorMat);
         legL.position.set(-0.13, 0.3, 0);
@@ -957,7 +944,6 @@
         legR.add(bootL.clone());
         rig.add(legR);
 
-        // Cintura + Torso blindado
         const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.12, 0.15, 8), armorMat);
         pelvis.position.y = 0.6;
         rig.add(pelvis);
@@ -966,7 +952,6 @@
         torso.position.y = 0.95;
         rig.add(torso);
 
-        // Reactor pectoral + Sprite Glow
         const reactorRing = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.018, 8, 24), neonMat);
         reactorRing.position.set(0, 0.99, 0.22);
         rig.add(reactorRing);
@@ -976,7 +961,6 @@
         reactorCore.add(crearSpriteGlow(THREE, ag.color, 0.85));
         rig.add(reactorCore);
 
-        // Hombreras flotantes
         const pauldronGeo = new THREE.ConeGeometry(0.13, 0.24, 5);
         const pL = new THREE.Mesh(pauldronGeo, armorMat);
         pL.position.set(-0.32, 1.19, 0);
@@ -986,7 +970,6 @@
         pR.rotation.z = -0.45;
         rig.add(pL, pR);
 
-        // Brazos articulados
         const armGeo = new THREE.CylinderGeometry(0.054, 0.042, 0.52, 8);
         armGeo.translate(0, -0.22, 0);
         const armL = new THREE.Mesh(armGeo, armorMat);
@@ -997,7 +980,6 @@
         armR.position.set(0.3, 1.15, 0);
         rig.add(armR);
 
-        // Cabeza + visor luminoso
         const headGroup = new THREE.Group();
         headGroup.position.y = 1.46;
         const head = new THREE.Mesh(new THREE.OctahedronGeometry(0.185, 1), armorMat);
@@ -1008,7 +990,6 @@
         headGroup.add(visor);
         rig.add(headGroup);
 
-        // Accesorios únicos por agente
         let extraOrbit = null;
         let handProp = null;
 
@@ -1020,7 +1001,6 @@
             extraOrbit.add(halo1, halo2);
             headGroup.add(extraOrbit);
 
-            // Alas energéticas dorsales
             const wingGeo = new THREE.PlaneGeometry(0.22, 0.78);
             const wingMat = new THREE.MeshBasicMaterial({
                 color: colorHex,
@@ -1177,7 +1157,7 @@
         const positions = new Float32Array(count * 3);
         for (let i = 0; i < count; i++) {
             positions[i * 3] = (Math.random() - 0.5) * 30;
-            positions[i * 3 + 1] = Math.random() * 13 - 3.5; // Incluye partículas subiendo desde el pozo del reactor
+            positions[i * 3 + 1] = Math.random() * 13 - 3.5;
             positions[i * 3 + 2] = (Math.random() - 0.5) * 30;
         }
         const geo = new THREE.BufferGeometry();
@@ -1334,19 +1314,16 @@
     function actualizarSimulacion3D(dt, elapsed) {
         const THREE = window.THREE;
 
-        // Actualizar tiempo en los shaders Fresnel
         for (const mat of fresnelMaterials) {
             mat.uniforms.uTime.value = elapsed;
         }
 
-        // Rotar turbinas del reactor bajo el piso y anillos astrolabio
         for (const turb of turbinasReactor) {
             turb.rotation.z += dt * turb.userData.speed;
         }
         if (astrolabioExt) astrolabioExt.rotation.z = elapsed * 0.12;
         if (astrolabioInt) astrolabioInt.rotation.z = -elapsed * 0.18;
 
-        // Onda expansiva en el suelo
         if (shockwaveVida > 0 && shockwaveMesh && shockwaveMat) {
             shockwaveVida = Math.max(0, shockwaveVida - dt * 0.85);
             const escala = 1 + (1 - shockwaveVida) * 14.5;
@@ -1354,7 +1331,6 @@
             shockwaveMat.opacity = shockwaveVida * 0.7;
         }
 
-        // Rotación de mesa, holograma central y ecualizador circular 3D
         if (mesaAnilloExt) mesaAnilloExt.rotation.z = elapsed * 0.7;
         if (mesaAnilloInt) mesaAnilloInt.rotation.z = -elapsed * 1.2;
 
@@ -1382,7 +1358,6 @@
             polvoPuntos.rotation.y = elapsed * 0.03;
         }
 
-        // Marcador de destino en el piso
         if (destinoMarkerGroup && destinoMarkerGroup.userData.vida > 0) {
             destinoMarkerGroup.userData.vida = Math.max(0, destinoMarkerGroup.userData.vida - dt * 0.7);
             destinoMarkerGroup.userData.mat.opacity = destinoMarkerGroup.userData.vida;
@@ -1390,7 +1365,6 @@
             destinoMarkerGroup.scale.set(s, 1, s);
         }
 
-        // Celda superior Firewall + rayos eléctricos dinámicos
         if (celdaFirewallGroup) {
             const firewallConvocado = state.modoReunion && state.seleccionados.has("security");
             const targetY = firewallConvocado ? 1.1 : 3.45;
@@ -1425,7 +1399,6 @@
             });
         }
 
-        // Evasión de colisiones entre agentes terrestres
         const terrestres = state.entidades.filter((e) => e.zona !== "aislado");
         for (let i = 0; i < terrestres.length; i++) {
             for (let j = i + 1; j < terrestres.length; j++) {
@@ -1447,7 +1420,6 @@
             }
         }
 
-        // Actualizar cada agente
         for (const ent of state.entidades) {
             const m = ent.mesh;
             const hablando = state.hablanteId === ent.id;
@@ -1538,7 +1510,6 @@
                 ent.burbuja = null;
             }
 
-            // IA Autónoma en modo estaciones
             if (!state.modoReunion && !state.enDeliberacion) {
                 ent.timerDecision -= dt;
                 if (ent.timerDecision <= 0) {
@@ -1575,7 +1546,6 @@
             }
         }
 
-        // Paquetes de datos 3D
         for (let i = paquetes3D.length - 1; i >= 0; i--) {
             const pkt = paquetes3D[i];
             pkt.t += dt * 1.35;
@@ -1589,7 +1559,6 @@
             }
         }
 
-        // Arco curvo de plasma hacia el núcleo de la mesa
         const hablante = state.entidades.find((e) => e.id === state.hablanteId);
         if (hablante) {
             const origen = new THREE.Vector3();
@@ -1633,7 +1602,6 @@
             }
         }
 
-        // Órbita cinematográfica automática o interpolación de cámara
         if (state.cineTour && !state.enDeliberacion && controls) {
             const ang = elapsed * 0.22;
             camera.position.x = Math.sin(ang) * 10.6;
@@ -1686,8 +1654,8 @@
             const hablando = state.hablanteId === ent.id;
             ent.pillEl.classList.toggle("speaking", hablando);
 
-            if (ent.burbuja) {
-                const maxC = ent.burbuja.esDiscurso ? 115 : 46;
+            if (ent.burbuja && ent.burbuja.texto && ent.burbuja.texto.trim()) {
+                const maxC = ent.burbuja.esDiscurso ? 120 : 48;
                 const clean = ent.burbuja.texto.replace(/\s+/g, " ").trim();
                 ent.bubbleEl.textContent = clean.length > maxC ? clean.slice(0, maxC - 1) + "…" : clean;
                 ent.bubbleEl.classList.toggle("ambient", !ent.burbuja.esDiscurso);
@@ -1801,29 +1769,32 @@
         while (state.colaTurnos.length > 0) {
             const turno = state.colaTurnos.shift();
             const ent = state.entidades.find((e) => e.id === turno.agente_id);
+            const contenidoTurno = extraerTextoTurno(turno);
+            const nombreMostrar = turno.nombre || (ent ? ent.nombre : turno.agente_id || "AGENTE");
 
             if (ent) {
                 ent.tx = ent.reunion.x;
                 ent.tz = ent.reunion.z;
                 state.hablanteId = ent.id;
-                ent.burbuja = { texto: turno.texto, expira: Infinity, esDiscurso: true };
+                ent.burbuja = { texto: contenidoTurno, expira: Infinity, esDiscurso: true };
                 ent.actividadTexto = "Interviniendo en el Consejo";
 
                 const reactorEl = $("hud-reactor-state");
                 if (reactorEl) reactorEl.innerHTML = `<i class="fa-solid fa-bolt"></i> CANAL: ${ent.nombre}`;
 
                 audioSystem.playTurno(ent.id === "security" ? 210 : 380);
-                audioSystem.hablar(ent.id, turno.texto);
+                audioSystem.hablar(ent.id, contenidoTurno);
 
                 if (state.autoCam) {
                     enfocarCamaraEnAgente(ent);
                 }
             }
 
-            pintarTarjetaFeed(turno);
-            $("thinking-text").textContent = `${turno.nombre} está exponiendo su postura...`;
+            pintarTarjetaFeed(turno, contenidoTurno, ent);
+            $("thinking-text").textContent = `${nombreMostrar} está exponiendo su postura...`;
 
-            await new Promise((r) => setTimeout(r, 1750));
+            const pausaLecturaMs = Math.min(3600, Math.max(1750, contenidoTurno.length * 24));
+            await new Promise((r) => setTimeout(r, pausaLecturaMs));
         }
 
         state.procesandoCola = false;
@@ -1846,40 +1817,65 @@
         if (state.autoCam) interpolarCamara("panoramica");
     }
 
-    function pintarTarjetaFeed(turno) {
+    function pintarTarjetaFeed(turno, contenidoPrecalculado = null, entRef = null) {
         const feed = $("feed-messages");
         const vacio = $("empty-feed");
         if (vacio) vacio.remove();
 
+        const ent = entRef || state.entidades.find((e) => e.id === turno.agente_id);
+        const contenidoTurno = contenidoPrecalculado || extraerTextoTurno(turno);
+        const nombreMostrar = turno.nombre || (ent ? ent.nombre : turno.agente_id || "AGENTE");
+        const colorMostrar = turno.color || (ent ? ent.color : "#00f0ff");
+
         const card = document.createElement("div");
         card.className = "msg-bubble" + (turno.es_veredicto ? " veredicto" : "");
-        card.style.setProperty("--ag-color", turno.color);
+        card.style.setProperty("--ag-color", colorMostrar);
 
         const etiquetaRonda = turno.es_veredicto
             ? "RESOLUCIÓN DEL CONSEJO"
             : turno.ronda === 0
               ? "APERTURA"
-              : `RONDA ${turno.ronda}`;
+              : `RONDA ${turno.ronda ?? 1}`;
 
         card.innerHTML = `
             <div class="msg-head">
-                <strong>${turno.nombre}</strong>
+                <strong>${nombreMostrar}</strong>
                 <span>${etiquetaRonda}</span>
             </div>
             <div class="msg-body"></div>
         `;
-        card.querySelector(".msg-body").textContent = turno.texto;
+        card.querySelector(".msg-body").textContent = contenidoTurno;
         feed.appendChild(card);
 
         springAnimate(card, { opacity: [0, 1], y: [14, 0] }, { stiffness: 340, damping: 26 });
         feed.scrollTo({ top: feed.scrollHeight, behavior: "smooth" });
 
         if (turno.es_veredicto) {
-            state.ultimoVeredicto = turno.texto;
+            state.ultimoVeredicto = contenidoTurno;
             $("verdict-actions").hidden = false;
             $("btn-copiar-veredicto").hidden = false;
             springAnimate("#verdict-actions", { opacity: [0, 1], y: [8, 0] }, { stiffness: 320, damping: 24 });
         }
+    }
+
+    function pintarAvisoErrorFeed(mensaje) {
+        const feed = $("feed-messages");
+        const vacio = $("empty-feed");
+        if (vacio) vacio.remove();
+
+        const card = document.createElement("div");
+        card.className = "msg-bubble alerta";
+        card.style.setProperty("--ag-color", "#ff0055");
+        card.innerHTML = `
+            <div class="msg-head">
+                <strong>SISTEMA // DIAGNÓSTICO</strong>
+                <span>AVISO</span>
+            </div>
+            <div class="msg-body"></div>
+        `;
+        card.querySelector(".msg-body").textContent = mensaje;
+        feed.appendChild(card);
+        feed.scrollTo({ top: feed.scrollHeight, behavior: "smooth" });
     }
 
     // --- 9. CONVOCATORIA AL CONSEJO ---
@@ -1932,12 +1928,18 @@
                 throw new Error(data.detail || "No se pudo completar la deliberación.");
             }
 
-            if (state.turnosRecibidosWS === 0 && Array.isArray(data.mensajes)) {
-                $("feed-messages").innerHTML = "";
-                data.mensajes.forEach(encolarTurno);
+            if (state.turnosRecibidosWS === 0) {
+                if (Array.isArray(data.mensajes) && data.mensajes.length > 0) {
+                    $("feed-messages").innerHTML = "";
+                    data.mensajes.forEach(encolarTurno);
+                } else {
+                    pintarAvisoErrorFeed(
+                        "El servidor respondió sin turnos de debate. Verifica que el modelo LLM esté activo o prueba con otra consulta."
+                    );
+                }
             }
         } catch (err) {
-            alert(err.message);
+            pintarAvisoErrorFeed(`Error en la deliberación: ${err.message}`);
         } finally {
             state.enDeliberacion = false;
             $("btn-convocar").disabled = false;

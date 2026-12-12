@@ -94,6 +94,9 @@ def _cliente_nim() -> tuple[OpenAI, str]:
     claves = cargar_credenciales() or {}
     ajustes = cargar_ajustes() or {}
     api_key = claves.get("NVIDIA_NIM_API_KEY") or os.getenv("NVIDIA_NIM_API_KEY")
+    if not api_key:
+        raise ValueError("Falta NVIDIA_NIM_API_KEY en credenciales o variables de entorno.")
+
     modelo = (
         ajustes.get("MODELO_SALA")
         or ajustes.get("LLM_MODEL")
@@ -264,17 +267,41 @@ def _generar_intervencion(
         f"TU TURNO ({agente['nombre']}): {instruccion_turno}"
     )
 
-    resp = cliente.chat.completions.create(
-        model=modelo,
-        messages=[
-            {"role": "system", "content": sistema},
-            {"role": "user", "content": usuario},
-        ],
-        temperature=0.65,
-        max_tokens=320,
-    )
-    crudo = (resp.choices[0].message.content or "").strip()
-    return re.sub(r"^\[?[\w\s/]+\]?:\s*", "", crudo)
+    mensajes = [
+        {"role": "system", "content": sistema},
+        {"role": "user", "content": usuario},
+    ]
+
+    try:
+        # Desactiva el trace oculto de razonamiento en Nemotron 3.5 para no agotar max_tokens
+        try:
+            resp = cliente.chat.completions.create(
+                model=modelo,
+                messages=mensajes,
+                temperature=0.65,
+                max_tokens=1024,
+                extra_body={"chat_template_kwargs": {"enable_thinking": False}},
+            )
+        except Exception:
+            # Respaldo si el modelo configurado en ajustes no soporta chat_template_kwargs
+            resp = cliente.chat.completions.create(
+                model=modelo,
+                messages=mensajes,
+                temperature=0.65,
+                max_tokens=1500,
+            )
+
+        msg = resp.choices[0].message
+        crudo = (msg.content or "").strip()
+        crudo = re.sub(r"<think>.*?</think>", "", crudo, flags=re.DOTALL).strip()
+        limpio = re.sub(r"^\[?[\w\s/]+\]?:\s*", "", crudo).strip()
+
+        if not limpio:
+            motivo = getattr(resp.choices[0], "finish_reason", "desconocido")
+            return f"[Sin respuesta visible del modelo (finish_reason={motivo})]"
+        return limpio
+    except Exception as e:
+        return f"[Error NIM ({modelo})]: {e}"
 
 
 def _empaquetar_turno(agente_id: str, texto: str, ronda: int, es_veredicto: bool = False) -> dict:

@@ -303,7 +303,7 @@ body {
 }
 
 .hud-speech-bubble {
-    max-width: 245px;
+    max-width: 255px;
     background: rgba(3, 9, 22, 0.94);
     border: 1.5px solid var(--ag-color, var(--cyan));
     border-radius: 8px;
@@ -561,7 +561,7 @@ body {
 }
 
 .msg-bubble {
-    border-left: 3px solid var(--ag-color);
+    border-left: 3px solid var(--ag-color, var(--cyan));
     background: var(--bg-card);
     border-radius: 0 10px 10px 0;
     padding: 0.72rem 0.9rem;
@@ -572,6 +572,10 @@ body {
     border: 1px solid var(--cyan);
     border-left-width: 4px;
 }
+.msg-bubble.alerta {
+    border-left-color: var(--red);
+    background: rgba(36, 8, 18, 0.92);
+}
 
 .msg-head {
     display: flex;
@@ -579,7 +583,7 @@ body {
     align-items: center;
     font-family: var(--font-title);
     font-size: 0.74rem;
-    color: var(--ag-color);
+    color: var(--ag-color, var(--cyan));
     margin-bottom: 0.32rem;
 }
 .msg-head span {
@@ -590,6 +594,7 @@ body {
 .msg-body {
     font-size: 0.95rem;
     line-height: 1.42;
+    min-height: 1.3em;
     color: #f1f5f9;
     white-space: pre-line;
 }
