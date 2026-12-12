@@ -241,7 +241,8 @@ function setupModuleNavigation() {
         'btn-inspector': '/modulos/inspector',
         'btn-electronics': '/modulos/electronics',
         'btn-taller': '/modulos/taller',
-        'btn-archivos': '/modulos/archivos'
+        'btn-archivos': '/modulos/archivos',
+        'btn-sala': '/modulos/sala'
     };
 
     Object.entries(rutasModulos).forEach(([id, url]) => {
