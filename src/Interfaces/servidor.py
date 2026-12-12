@@ -260,6 +260,52 @@ async def api_buscar_destino_mundo(body: SolicitudDestinoMundo):
         transmitir_destino_mundo_desde_hilo_externo(resultado["payload"])
     return resultado
 
+class SolicitudSalaConsejo(BaseModel):
+    tema: str
+    participantes: list[str] | None = None
+    rondas: int = 2
+
+
+@app.get("/modulos/sala")
+async def info_sala():
+    return servir_html_modulo("info_sala.html")
+
+
+@app.get("/api/sala/agentes")
+async def api_listar_agentes_sala(x_revan: str | None = Header(default=None)):
+    if x_revan != "1":
+        raise HTTPException(status_code=403, detail="Cabecera de seguridad inválida.")
+    from src.Sala_agentes.consejo import AGENTES
+    return {"agentes": list(AGENTES.values())}
+
+
+@app.post("/api/sala/deliberar")
+async def api_deliberar_sala(
+    body: SolicitudSalaConsejo,
+    x_revan: str | None = Header(default=None),
+):
+    if x_revan != "1":
+        raise HTTPException(status_code=403, detail="Cabecera de seguridad inválida.")
+
+    from starlette.concurrency import run_in_threadpool
+    from src.Sala_agentes.consejo import deliberar_consejo
+
+    try:
+        return await run_in_threadpool(
+            deliberar_consejo,
+            body.tema,
+            body.participantes,
+            body.rondas,
+            transmitir_evento_sala_desde_hilo_externo,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except RuntimeError as e:
+        raise HTTPException(status_code=429, detail=str(e))
+    except Exception as e:
+        print(f"[Sala Agentes]: {e}")
+        raise HTTPException(status_code=502, detail="No se pudo completar la sesión del Consejo.")
+
 
 # --- REGISTRO DE MANEJADORES ---
 def registrar_manejador_comando_texto(callback):
@@ -492,6 +538,20 @@ def transmitir_destino_mundo_desde_hilo_externo(datos: dict):
     if loop_real_servidor and loop_real_servidor.is_running():
         asyncio.run_coroutine_threadsafe(mostrar_destino_mundo(datos), loop_real_servidor)
 
+async def emitir_evento_sala(evento: dict):
+    if not conexiones_activas:
+        return
+    paquete = json.dumps(evento)
+    for ws in list(conexiones_activas):
+        try:
+            await ws.send_text(paquete)
+        except Exception:
+            conexiones_activas.discard(ws)
+
+def transmitir_evento_sala_desde_hilo_externo(evento: dict):
+    global loop_real_servidor
+    if loop_real_servidor and loop_real_servidor.is_running():
+        asyncio.run_coroutine_threadsafe(emitir_evento_sala(evento), loop_real_servidor)
 
 def transmitir_verdadera_forma_desde_hilo_externo(activar: bool = True, imagen_url: str = "/static/revan_true_form.png"):
     global loop_real_servidor

@@ -1,5 +1,4 @@
 """Motor de deliberación multi-agente estilo Mindscape / VisionQuest."""
-import json
 import os
 import re
 from openai import OpenAI
@@ -95,7 +94,11 @@ def _cliente_nim() -> tuple[OpenAI, str]:
     claves = cargar_credenciales() or {}
     ajustes = cargar_ajustes() or {}
     api_key = claves.get("NVIDIA_NIM_API_KEY") or os.getenv("NVIDIA_NIM_API_KEY")
-    modelo = ajustes.get("MODELO_SALA") or ajustes.get("LLM_MODEL") or "nvidia/nemotron-3.5-lightning-30b-a3b"
+    modelo = (
+        ajustes.get("MODELO_SALA")
+        or ajustes.get("LLM_MODEL")
+        or "nvidia/nemotron-3.5-lightning-30b-a3b"
+    )
     cliente = OpenAI(
         base_url="https://integrate.api.nvidia.com/v1",
         api_key=api_key,
@@ -120,7 +123,6 @@ def _seleccionar_participantes(tema: str, participantes: list[str] | None) -> li
     if any(k in t for k in ("ejecut", "android", "arduino", "esp32", "abrir", "automat", "script")):
         elegidos.append("action")
 
-    # Siempre incluir al menos 4 voces distintas + REVAN moderando
     for respaldo in ("security", "creative", "action"):
         if len(elegidos) >= 4:
             break
@@ -144,7 +146,7 @@ def deliberar_consejo(
     if not tema_limpio:
         raise ValueError("Debes plantear un tema o dilema para el Consejo.")
 
-    if not permitir_accion("coder"):
+    if not permitir_accion("sala_agentes"):
         raise RuntimeError("Límite de solicitudes alcanzado. Espera unos segundos antes de convocar otra sesión.")
 
     rondas = max(1, min(int(rondas), 3))
