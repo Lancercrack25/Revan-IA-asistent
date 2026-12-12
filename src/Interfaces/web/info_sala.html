@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>REVAN // MINDSCAPE — LA SALA</title>
+    <title>REVAN // MINDSCAPE 3D — CITADEL COUNCIL</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet" />
@@ -20,11 +20,19 @@
         </a>
 
         <div class="sala-title">
-            <span class="tag-protocol">MINDSCAPE // REAL-TIME HABITAT &amp; COUNCIL</span>
+            <span class="tag-protocol">MINDSCAPE CITADEL 3D // MULTI-AGENT NEURAL HABITAT</span>
             <h1>LA SALA DE AGENTES</h1>
         </div>
 
         <div class="sala-controls-top">
+            <button id="btn-toggle-sfx" type="button" class="audio-pill active" title="Efectos de sonido Sci-Fi" data-tactile>
+                <i class="fa-solid fa-volume-high"></i>
+                <span>SFX</span>
+            </button>
+            <button id="btn-toggle-voz" type="button" class="audio-pill" title="Voces sintetizadas en el debate" data-tactile>
+                <i class="fa-solid fa-comment-dots"></i>
+                <span>VOZ</span>
+            </button>
             <label class="rondas-label" for="select-rondas">
                 <span>RONDAS</span>
                 <select id="select-rondas">
@@ -35,33 +43,53 @@
             </label>
             <div id="sala-status-pill" class="status-pill">
                 <span class="status-dot"></span>
-                <span id="sala-status-text">SIMULACIÓN ACTIVA</span>
+                <span id="sala-status-text">CITADEL 3D EN LÍNEA</span>
             </div>
         </div>
     </header>
 
     <main class="sala-layout">
-        <!-- ESCENARIO VIVO 2.5D -->
+        <!-- ESCENARIO 3D THREE.JS + BLOOM + HUD PROYECTADO -->
         <section class="mindscape-stage" data-motion="panel">
             <div class="stage-hud-top">
                 <div class="stage-mode-group">
                     <button id="btn-modo-libre" type="button" class="hud-mini-btn active" data-tactile>
-                        <i class="fa-solid fa-person-walking"></i> ESTACIONES / PATRULLA
+                        <i class="fa-solid fa-person-walking"></i> ESTACIONES
                     </button>
                     <button id="btn-modo-reunion" type="button" class="hud-mini-btn" data-tactile>
-                        <i class="fa-solid fa-users-rectangle"></i> LLAMAR A LA MESA
+                        <i class="fa-solid fa-users-rectangle"></i> REUNIR EN MESA
+                    </button>
+                    <button id="btn-pulso-onda" type="button" class="hud-mini-btn" title="Emitir pulso sináptico" data-tactile>
+                        <i class="fa-solid fa-wave-square"></i> PULSO
                     </button>
                 </div>
-                <span class="stage-hint">Clic en un personaje para ver su estado · Doble clic en el piso para mover a REVAN</span>
+
+                <div class="camera-presets">
+                    <button type="button" class="cam-btn active" data-cam="panoramica" title="Vista general 3D">
+                        <i class="fa-solid fa-video"></i> PANORÁMICA
+                    </button>
+                    <button type="button" class="cam-btn" data-cam="mesa" title="Enfocar mesa central">
+                        <i class="fa-solid fa-bullseye"></i> MESA
+                    </button>
+                    <button type="button" class="cam-btn" data-cam="firewall" title="Enfocar celda superior">
+                        <i class="fa-solid fa-lock"></i> FIREWALL
+                    </button>
+                    <button id="btn-auto-cam" type="button" class="cam-btn active" title="Seguir automáticamente al hablante">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> AUTO-CAM
+                    </button>
+                </div>
             </div>
 
             <div class="canvas-wrapper" id="canvas-wrapper">
-                <canvas id="mindscape-canvas"></canvas>
+                <canvas id="mindscape-3d-canvas"></canvas>
 
-                <!-- Ficha inspectora al clicar un personaje -->
+                <!-- Capa 2D proyectada desde coordenadas 3D -->
+                <div id="projected-hud-layer" class="projected-hud-layer"></div>
+
+                <!-- Ficha inspectora al clicar un avatar 3D -->
                 <div id="agent-inspector-card" class="agent-inspector-card" hidden>
                     <div class="inspector-head">
-                        <span id="insp-badge" class="insp-badge">AGENTE</span>
+                        <span id="insp-badge" class="insp-badge">AVATAR 3D</span>
                         <button id="insp-close" type="button" aria-label="Cerrar">&times;</button>
                     </div>
                     <h3 id="insp-name">REVAN</h3>
@@ -71,6 +99,15 @@
                         <strong id="insp-activity">Calibrando núcleo...</strong>
                     </div>
                     <p id="insp-spec" class="insp-spec"></p>
+                    <button id="btn-enfocar-agente" type="button" class="insp-focus-btn">
+                        <i class="fa-solid fa-crosshairs"></i> FIJAR CÁMARA EN AVATAR
+                    </button>
+                </div>
+
+                <div class="controls-legend">
+                    <span><i class="fa-solid fa-computer-mouse"></i> Arrastra: Orbitar 360°</span>
+                    <span><i class="fa-solid fa-magnifying-glass"></i> Rueda: Zoom</span>
+                    <span><i class="fa-solid fa-hand-pointer"></i> Clic: Inspeccionar · Doble clic piso: Mover REVAN</span>
                 </div>
             </div>
 
@@ -80,15 +117,15 @@
             </div>
         </section>
 
-        <!-- PANEL DERECHO: REGISTRO DE INTERACCIONES -->
+        <!-- PANEL DERECHO: TRANSCRIPCIÓN DEL CONSEJO -->
         <aside class="council-feed" data-motion="panel">
             <div class="feed-header">
-                <span><i class="fa-solid fa-wave-square"></i> REGISTRO DE INTERACCIONES</span>
+                <span><i class="fa-solid fa-wave-square"></i> TRANSCRIPCIÓN DEL CONSEJO</span>
                 <div class="feed-tools">
                     <button id="btn-copiar-veredicto" type="button" title="Copiar resolución" hidden data-tactile>
                         <i class="fa-regular fa-copy"></i>
                     </button>
-                    <button id="btn-limpiar-sala" type="button" title="Limpiar registro" data-tactile>
+                    <button id="btn-limpiar-sala" type="button" title="Despejar mesa" data-tactile>
                         <i class="fa-solid fa-rotate-right"></i>
                     </button>
                 </div>
@@ -96,8 +133,8 @@
 
             <div id="feed-messages" class="feed-messages">
                 <div class="empty-feed" id="empty-feed">
-                    <i class="fa-solid fa-people-arrows empty-icon"></i>
-                    <p>Tus agentes están activos en sus estaciones. Escribe un tema abajo para reunirlos en la mesa central y que lo debatan.</p>
+                    <i class="fa-solid fa-atom empty-icon"></i>
+                    <p>Ciudadela 3D activa. Los agentes operan en sus terminales holográficas; escribe un dilema abajo para convocarlos al centro.</p>
                     <div class="quick-prompts">
                         <button type="button" class="quick-chip" data-prompt="Diseñemos un sistema de respaldo automático sin frenar el rendimiento de REVAN">
                             Arquitectura de respaldo
@@ -135,7 +172,7 @@
                 id="sala-tema-input"
                 type="text"
                 maxlength="800"
-                placeholder="Plantea un dilema o proyecto para reunir a los agentes en la mesa central..."
+                placeholder="Plantea un dilema o proyecto para reunir a los agentes en la mesa 3D..."
                 autocomplete="off"
             />
             <button id="btn-convocar" type="button" data-tactile>
@@ -145,6 +182,15 @@
         </div>
     </footer>
 
+    <!-- Three.js r128 + OrbitControls + UnrealBloomPass + Framer Motion -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/motion@11.18.2/dist/motion.js"></script>
     <script src="/static/info_sala.js"></script>
 </body>
