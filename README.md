@@ -224,7 +224,8 @@ Consulta [`test/comandos.txt`](./test/comandos.txt) para ver el catálogo comple
 <img width="920" height="880" alt="image" src="https://github.com/user-attachments/assets/7768ae90-ad9a-4f0c-b93a-9d5d102da5e4" />
 
 **sala de agentes (interfaz dedicada)**
-<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/8601d935-780c-4339-ac59-adc39eaf6a83" />
+<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/7ae15716-1083-41f9-87cb-d5ed6a978f8e" />
+
 
 ---
 
