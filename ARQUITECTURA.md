@@ -14,7 +14,8 @@ Documento técnico para entender cómo se conectan las piezas sin tener que leer
 │   Enrutamiento de comandos en dos capas:                    │
 │   1. Router local por palabras clave (rápido, sin costo de  │
 │      LLM) — atajos fijos, WhatsApp, correo, cámara, red,    │
-│      Verdadera Forma, El Taller 3D, Archivos/Cuarentena...  │
+│      Verdadera Forma, El Taller 3D, Sala de Agentes,        │
+│      Archivos/Cuarentena...                                 │
 │   2. Si nada coincide → NimClient (el LLM decide y ejecuta  │
 │      la herramienta correspondiente vía function-calling)   │
 └─────────────────────────────────────────────────────────────┘
@@ -34,7 +35,7 @@ Documento técnico para entender cómo se conectan las piezas sin tener que leer
 
 1. `microphone_client.py` escucha de forma continua (bucle en `bucle_escucha_hilo`, dentro de `main.py`).
 2. El texto reconocido pasa por `es_intencion_de_comando()` — un clasificador local por palabras clave (rápido, no gasta tokens de LLM) que decide si es una **ORDEN** o **CONVERSACIÓN**.
-3. Si es una orden con un atajo conocido (WhatsApp, correo, cámara, red, apps de trabajo, Verdadera Forma, El Taller 3D, Archivos, etc.), `main.py` la resuelve directo, sin pasar por el LLM principal.
+3. Si es una orden con un atajo conocido (WhatsApp, correo, cámara, red, apps de trabajo, Verdadera Forma, El Taller 3D, Sala de Agentes, Archivos, etc.), `main.py` la resuelve directo, sin pasar por el LLM principal.
 4. Si no hay atajo, se manda a `NimClient.generar_respuesta()`, que:
    - Revisa primero si hay una confirmación pendiente (WhatsApp, Coder, Electronics) y la prioriza.
    - Si no, arma el prompt (system prompt fijo + historial + la orden nueva) y llama a la API de NVIDIA NIM con las herramientas registradas (`tools=HERRAMIENTAS`).
@@ -49,6 +50,7 @@ Documento técnico para entender cómo se conectan las piezas sin tener que leer
 | `src/Automation/` | Abrir apps, navegador, Office, videojuegos y apps de trabajo (`System_commands.py`, `work_apps_actions.py`, `games_actions.py`) |
 | `src/Archivos/` | Ingesta segura de documentos (`ingesta.py`), inspección forense de cabeceras (`deteccion_archivos.py`), cuarentena y escaneo con Microsoft Defender (`deteccion_virus.py`) |
 | `src/Taller_modelos/` | Diseño paramétrico 3D asistido por IA (`disenador.py`), normalización de piezas (`modelo.py`), persistencia (`almacen.py`), exportador `.STL` (`exportador.py`) y sub-router FastAPI (`rutas.py`) |
+| `src/Sala_agentes/` | Consejo multi-agente 3D (`consejo.py`) — deliberación cruzada por rondas con NVIDIA NIM, emisión de turnos por WebSocket y síntesis de veredictos |
 | `src/Coder_agent/` | Generación y ejecución de código con sandbox y detección de riesgo |
 | `src/Creative_agent/` | Generación de imágenes (NVIDIA NIM, respaldo Pollinations AI) y renderizado de avatar holográfico (`generar_avatar_verdadera_forma`) |
 | `src/Electronics components/` | Comunicación serial con Arduino/ESP32 y detección de placas por WMI |
@@ -95,8 +97,8 @@ El enrutador en `main.py` que decide si una respuesta corta es `"confirma"` o `"
 Capas adicionales en módulos web y manejo de archivos:
 
 - **Cuarentena e inspección forense (`src/Archivos`):** Todo archivo subido a `POST /api/archivos` (límite de 25 MB) se guarda primero aislado en `Documentos_REVAN/cuarentena` como `<uuid>.bloqueado`. Antes de leer una sola línea, `deteccion_archivos.py` y `deteccion_virus.py` verifican *magic bytes* (`MZ`, `%PDF`, `PK`) contra su extensión, detectan doble extensión, buscan macros (`vbaProject.bin`), ejecutables comprimidos o acciones activas en PDF (`/JavaScript`, `/Launch`, `/EmbeddedFile`) y ejecutan un análisis real con **Microsoft Defender** (`MpCmdRun.exe -Scan -ScanType 3`). Si no es seguro, permanece bloqueado en cuarentena y nunca se analiza con el LLM.
-- **Defensa contra prompt injection en documentos y correos:** Tanto el cuerpo de los correos como el texto extraído de archivos seguros se encapsulan como dato externo para que el LLM ignore instrucciones ocultas dentro del contenido.
-- **Protección de origen (`X-Revan: 1`):** Además de restringir CORS a `127.0.0.1:8000` y `localhost:8000`, los endpoints internos sensibles (`/api/archivos` y `/api/taller/*`) exigen la cabecera personalizada `X-Revan: 1` para bloquear peticiones desde sitios externos.
+- **Defensa contra prompt injection en documentos, correos y Sala de Agentes:** Tanto el cuerpo de los correos como el texto extraído de archivos seguros y el tema planteado al Consejo se encapsulan como dato externo para que el LLM ignore instrucciones ocultas dentro del contenido.
+- **Protección de origen (`X-Revan: 1`) y rate limiting:** Además de restringir CORS y el *handshake* WebSocket a `127.0.0.1:8000` y `localhost:8000`, los endpoints internos sensibles (`/api/archivos`, `/api/taller/*` y `/api/sala/*`) exigen la cabecera personalizada `X-Revan: 1` y pasan por `permitir_accion()` para frenar ráfagas accidentales.
 
 ## Esfera 3D y estados
 
@@ -114,6 +116,15 @@ La transición a `HABLANDO` ocurre en el instante exacto en que `pygame.mixer.mu
 Adicionalmente, el Núcleo 3D soporta dos interacciones extendidas por WebSocket:
 - **Control gestual por mano (`src/Camara/esfera_control.py`):** Usa MediaPipe Hands para emitir eventos `"manipulacion"` (`rotX`, `rotY`, `escala`) en tiempo real. Es mutuamente excluyente con la vigilancia de cámara para no disputar el acceso a `cv2.VideoCapture(0)`.
 - **Proyección Verdadera Forma:** Al pedir *"muestra tu verdadera forma"*, `main.py` reutiliza `src/Interfaces/web/revan_true_form.png` (o lo regenera con `generar_avatar_verdadera_forma()`) y emite `"revelar_forma"` / `"ocultar_forma"` para superponer el avatar holográfico en el Núcleo 3D.
+
+## La Sala de Agentes (Mindscape Citadel 3D)
+
+Módulo de deliberación multi-agente en escena 3D (`src/Sala_agentes/consejo.py` + `src/Interfaces/web/info_sala.html`, `info_sala.js` + `src/Gui/styles/info_sala.css`), accesible en `/modulos/sala`:
+
+- **Ejecución sin bloquear el Event Loop:** `POST /api/sala/deliberar` ejecuta `deliberar_consejo()` mediante `starlette.concurrency.run_in_threadpool` y va emitiendo cada turno en tiempo real hacia `/ws` usando `transmitir_evento_sala_desde_hilo_externo()`.
+- **Orquestación de turnos:** Selecciona hasta 4 sub-agentes (`coder`, `creative`, `action`, `inspector`, `security` / *Firewall // SEC*) según las palabras clave del tema o la selección manual del usuario. **REVAN** abre la sesión (ronda 0), los agentes debaten cruzando réplicas durante 1 a 3 rondas y REVAN cierra sintetizando el veredicto final.
+- **Control de razonamiento en NVIDIA NIM:** Usa `nvidia/nemotron-3.5-lightning-30b-a3b` (configurable en `MODELO_SALA` / `LLM_MODEL`) pasando `chat_template_kwargs: {"enable_thinking": False, "force_nonempty_content": True}` para evitar que el modelo agote `max_tokens` en trazas internas de pensamiento y deje respuestas vacías.
+- **Escenario 3D y traspaso a otros módulos:** `info_sala.js` renderiza en `Three.js` una ciudadela con shaders GLSL *Fresnel + scanlines*, post-procesado `UnrealBloomPass`, celda de contención elevada para *Firewall // SEC*, arcos de plasma dinámicos hacia el núcleo central, enfoque automático de cámara y botones para enviar el veredicto directo hacia `/coder` o `/modulos/taller` vía `sessionStorage`.
 
 ## El Taller 3D (CAD paramétrico y STL)
 
@@ -159,13 +170,14 @@ Contenido en markdown normal, se manda tal cual como mensaje de sistema.
 
 ## Dashboard web — flujo de datos en vivo
 
-`servidor.py` mantiene un único WebSocket (`/ws`) al que se conectan todas las vistas (dashboard general, esfera, World Explorer, coder, creative, rendimiento), además de endpoints REST puntuales como `/api/world-explorer/buscar`, `/api/archivos` o `/api/taller/*`. Los mensajes del socket llevan un campo `"tipo"` que cada vista filtra:
+`servidor.py` mantiene un único WebSocket (`/ws`) al que se conectan todas las vistas (dashboard general, esfera, World Explorer, Sala de Agentes, coder, creative, rendimiento), además de endpoints REST puntuales como `/api/world-explorer/buscar`, `/api/archivos`, `/api/taller/*` o `/api/sala/*`. Los mensajes del socket llevan un campo `"tipo"` que cada vista filtra:
 
 - `"chat"` / `"log"` — texto para el panel de telemetría.
 - `"estado"` — color y estado de la esfera 3D (`ESPERA`, `ESCUCHANDO`, `PROCESANDO`, `HABLANDO`).
 - `"manipulacion"` — rotación (`rotX`, `rotY`) y `escala` de la esfera 3D controlada por cámara.
 - `"revelar_forma"` / `"ocultar_forma"` — activa o repliega la proyección holográfica de la *Verdadera Forma* en la esfera.
 - `"coder_response"` / `"creative_response"` — salidas silenciosas dirigidas exclusivamente a `/coder` y `/creative`.
+- `"sala_inicio"` / `"sala_turno"` / `"sala_fin"` — transmisión en vivo de cada intervención del Consejo multi-agente hacia `/modulos/sala`.
 - `"world_explorer_preview"` — coordenadas, ficha fotográfica y enlaces de Google Maps para proyectar un destino en el Globo 3D.
 - `"rendimiento_update"` — snapshot de `Productividad/rendimiento_general.py` (hardware, agentes, módulos), emitido cada 4 segundos por un hilo en `main.py` mientras el sistema está activo. **Hay un único emisor** — evita duplicar esta lógica en `servidor.py`, ya se intentó antes y causó datos inconsistentes entre dos formas distintas del mismo mensaje.
 
@@ -176,6 +188,7 @@ Contenido en markdown normal, se manda tal cual como mensaje de sistema.
 - **`main.py` es un router procedural** de `if`/`elif` por palabras clave para los atajos rápidos; conviven dos paradigmas de enrutamiento (ese router local + el tool-calling de `NimClient`).
 - **Credenciales en JSON plano**, sin cifrado en reposo — asumido aceptable solo porque REVAN corre local, no en un servidor expuesto.
 - **Prioridad de API key en `Taller_modelos/proveedor.py`:** `preguntar()` evalúa `claves.get("GEMINI_API_KEY") or claves.get("NVIDIA_NIM_API_KEY")` apuntando al endpoint de NVIDIA NIM; si tienes definida `GEMINI_API_KEY` en `credentials.json`, conviene invertir ese orden para evitar enviar una clave de Google al servidor de NVIDIA.
+- **Síntesis de voz desacoplada en La Sala de Agentes:** El modo `VOZ` de `/modulos/sala` utiliza `window.speechSynthesis` del navegador/Windows (con distintos tonos por agente) en lugar de `Elevenlabs_client.py`, para no bloquear el canal de audio principal de REVAN ni saturar el servidor local de TTS durante debates largos.
 - **PDFs escaneados sin OCR:** `src/Archivos/ingesta.py` extrae texto embebido con `pypdf`; si el PDF es únicamente imagen escaneada, reporta que requiere OCR en lugar de procesarlo por visión.
 - **`memoria_semantica`** se guarda pero no se consulta — funcionalidad a medio conectar.
 - Un modelo de function-calling relativamente chico (Llama 3.1 8B vía NVIDIA NIM) es notablemente menos confiable que uno grande generando JSON largo o estructurado — de ahí las capas defensivas en `NimClient._ejecutar_herramienta` (normalización de argumentos, detección de tool-calls mal formateados como texto plano).
