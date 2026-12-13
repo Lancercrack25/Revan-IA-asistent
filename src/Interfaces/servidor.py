@@ -558,7 +558,6 @@ def transmitir_verdadera_forma_desde_hilo_externo(activar: bool = True, imagen_u
     if loop_real_servidor and loop_real_servidor.is_running():
         asyncio.run_coroutine_threadsafe(cambiar_verdadera_forma_esfera(activar, imagen_url), loop_real_servidor)
 
-
 def iniciar_servidor_ui():
     config = uvicorn.Config(app=app, host="127.0.0.1", port=8000, log_level="warning")
     return uvicorn.Server(config)
