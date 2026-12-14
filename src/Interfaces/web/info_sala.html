@@ -93,10 +93,30 @@
                 <div class="hud-telemetry-corner" id="hud-telemetria">
                     <span><i class="fa-solid fa-microchip"></i> NODOS: 6/6 ACTIVOS</span>
                     <span id="hud-reactor-state"><i class="fa-solid fa-bolt"></i> REACTOR: NOMINAL</span>
+                    <div id="consenso-medidor" class="consenso" hidden>
+                        <span class="consenso-label">CONSENSO <strong id="consenso-pct">--</strong></span>
+                        <div class="consenso-barra"><i id="consenso-aguja"></i></div>
+                    </div>
                 </div>
 
                 <!-- Capa 2D proyectada desde coordenadas 3D -->
                 <div id="projected-hud-layer" class="projected-hud-layer"></div>
+
+                <!-- Modo cine: barras, viñeta, subtítulos del hablante y resolución final -->
+                <div class="cine-barra cine-arriba" aria-hidden="true"></div>
+                <div class="cine-barra cine-abajo" aria-hidden="true"></div>
+                <div class="cine-vineta" aria-hidden="true"></div>
+                <div id="subtitulo" class="subtitulo" aria-live="polite" hidden>
+                    <span id="sub-nombre" class="sub-nombre"></span>
+                    <p id="sub-texto" class="sub-texto"></p>
+                </div>
+                <div id="resolucion" class="resolucion" role="dialog" aria-labelledby="res-titulo" hidden>
+                    <div class="resolucion-caja">
+                        <h2 id="res-titulo">Resolución del Consejo</h2>
+                        <p id="res-texto"></p>
+                        <button id="res-cerrar" type="button">Entendido</button>
+                    </div>
+                </div>
 
                 <!-- Ficha inspectora al clicar un avatar 3D -->
                 <div id="agent-inspector-card" class="agent-inspector-card" hidden>

@@ -730,3 +730,30 @@ body {
         min-height: 450px;
     }
 }
+/* --- Consenso y posturas --- */
+.consenso{display:flex;flex-direction:column;gap:5px;margin-top:6px;min-width:190px}
+.consenso-label{font:600 12px 'Rajdhani',sans-serif;letter-spacing:.14em;opacity:.85}
+.consenso-label strong{color:#fff;margin-left:6px}
+.consenso-barra{position:relative;height:6px;border-radius:3px;background:linear-gradient(90deg,#ff0055,#ffaa00 50%,#00ff88)}
+.consenso-barra i{position:absolute;top:-5px;left:50%;width:3px;height:16px;border-radius:2px;background:#fff;box-shadow:0 0 10px #fff;transform:translateX(-50%);transition:left .9s cubic-bezier(.22,1,.36,1)}
+.msg-postura{margin-left:auto;padding:2px 9px;border:1px solid var(--p-color);border-radius:999px;color:var(--p-color);font:600 11px 'Share Tech Mono',monospace}
+.msg-bubble.disidente{box-shadow:inset 3px 0 0 #ff0055,0 0 22px #ff005533}
+@media (prefers-reduced-motion:reduce){.consenso-barra i{transition:none}}
+
+/* --- Modo cine: se activa solo mientras el Consejo delibera --- */
+.cine-barra{position:absolute;left:0;right:0;height:0;background:#000;z-index:4;pointer-events:none;transition:height .8s cubic-bezier(.22,1,.36,1)}
+.cine-arriba{top:0}.cine-abajo{bottom:0}
+.canvas-wrapper.cine .cine-barra{height:6.5%}
+.cine-vineta{position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;transition:opacity .8s;background:radial-gradient(ellipse at 50% 45%,transparent 52%,rgba(0,0,0,.72) 100%)}
+.canvas-wrapper.cine .cine-vineta{opacity:1}
+.subtitulo{position:absolute;left:50%;bottom:9%;z-index:6;width:min(760px,86%);transform:translateX(-50%);text-align:center;pointer-events:none;--sub-color:#00f0ff}
+.sub-nombre{display:inline-block;margin-bottom:.45rem;padding:.2rem .9rem;border-bottom:2px solid var(--sub-color);color:var(--sub-color);font:700 .82rem 'Orbitron',sans-serif;letter-spacing:.16em;text-shadow:0 0 12px var(--sub-color)}
+.sub-texto{font:600 clamp(1.05rem,1.9vw,1.5rem)/1.4 'Rajdhani',sans-serif;color:#f2fbff;text-shadow:0 2px 8px #000,0 0 22px #000}
+.resolucion{position:absolute;inset:0;z-index:8;display:grid;place-items:center;padding:1.5rem;background:rgba(2,5,13,.78);backdrop-filter:blur(5px)}
+.resolucion[hidden]{display:none}
+.resolucion-caja{width:min(680px,100%);max-height:100%;overflow:auto;padding:2rem 2.2rem;border:1px solid #00f0ff66;border-top:3px solid #00f0ff;border-radius:6px;background:linear-gradient(180deg,#071a33f2,#030a16f2);box-shadow:0 0 60px #00f0ff22}
+.resolucion-caja h2{margin-bottom:1rem;font:900 1.25rem 'Orbitron',sans-serif;letter-spacing:.14em;color:#00f0ff;text-shadow:0 0 16px #00f0ff}
+.resolucion-caja p{white-space:pre-wrap;font:600 1.15rem/1.6 'Rajdhani',sans-serif;color:#e8f6ff;max-width:60ch}
+.resolucion-caja button{margin-top:1.4rem;padding:.6rem 1.6rem;cursor:pointer;color:#00f0ff;background:transparent;border:1px solid #00f0ff;border-radius:4px;font:700 .85rem 'Orbitron',sans-serif;letter-spacing:.12em}
+.resolucion-caja button:hover,.resolucion-caja button:focus-visible{background:#00f0ff22;outline:2px solid #00f0ff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.cine-barra,.cine-vineta{transition:none}}

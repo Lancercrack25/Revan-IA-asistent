@@ -1755,6 +1755,77 @@
         $("agent-inspector-card").hidden = true;
     }
 
+    // --- POSTURAS: cada agente vota y la mesa muestra hacia dónde se inclina ---
+    const POSTURAS = {
+        a_favor: { color: "#00ff88", texto: "A FAVOR", valor: 1 },
+        reservas: { color: "#ffaa00", texto: "CON RESERVAS", valor: 0 },
+        en_contra: { color: "#ff0055", texto: "EN CONTRA", valor: -1 },
+    };
+    const posturasActuales = new Map();
+
+    function actualizarMedidorConsenso() {
+        const medidor = $("consenso-medidor");
+        if (!medidor) return;
+        const votos = [...posturasActuales.values()];
+        medidor.hidden = votos.length === 0;
+        if (!votos.length) return;
+        const total = votos.reduce((s, v) => s + v.confianza, 0) || 1;
+        const peso = votos.reduce((s, v) => s + POSTURAS[v.postura].valor * v.confianza, 0) / total;
+        const pct = Math.round(((peso + 1) / 2) * 100);
+        $("consenso-pct").textContent = pct + "%";
+        $("consenso-aguja").style.left = pct + "%";
+    }
+
+    function aplicarPostura(turno, ent) {
+        const p = POSTURAS[turno.postura];
+        if (!p || turno.es_veredicto) return;
+        posturasActuales.set(turno.agente_id, { postura: turno.postura, confianza: Number(turno.confianza) || 50 });
+        if (ent) ent.mesh.anilloBase.material.color.set(p.color);
+        dispararOndaChoque(parseInt(p.color.slice(1), 16));
+        actualizarMedidorConsenso();
+    }
+
+    function reiniciarPosturas() {
+        ocultarResolucion();
+        posturasActuales.clear();
+        state.entidades.forEach((e) => e.mesh.anilloBase.material.color.set(e.color));
+        actualizarMedidorConsenso();
+    }
+
+    // --- MODO CINE: subtítulos tipo película y revelación de la resolución ---
+    let timerSubtitulo = null;
+
+    function mostrarSubtitulo(turno, texto, ent) {
+        if (turno.es_veredicto) return;
+        const caja = $("subtitulo");
+        clearInterval(timerSubtitulo);
+        caja.style.setProperty("--sub-color", turno.color || (ent && ent.color) || "#00f0ff");
+        $("sub-nombre").textContent = `${turno.nombre || (ent && ent.nombre) || ""} · ${turno.titulo || ""}`;
+        const destino = $("sub-texto");
+        caja.hidden = false;
+        if (REDUCE_MOTION) { destino.textContent = texto; return; }
+        destino.textContent = "";
+        const paso = Math.max(1, Math.ceil(texto.length / 110));
+        let i = 0;
+        timerSubtitulo = setInterval(() => {
+            i = Math.min(texto.length, i + paso);
+            destino.textContent = texto.slice(0, i);
+            if (i >= texto.length) clearInterval(timerSubtitulo);
+        }, 20);
+    }
+
+    function ocultarResolucion() {
+        $("resolucion").hidden = true;
+    }
+
+    function mostrarResolucion() {
+        if (!state.ultimoVeredicto) return;
+        $("subtitulo").hidden = true;
+        $("res-texto").textContent = state.ultimoVeredicto;
+        $("resolucion").hidden = false;
+        springAnimate(".resolucion-caja", { opacity: [0, 1], y: [24, 0], scale: [0.96, 1] }, { stiffness: 260, damping: 24 });
+    }
+
     function encolarTurno(turno) {
         state.colaTurnos.push(turno);
         if (!state.procesandoCola) {
@@ -1791,6 +1862,8 @@
             }
 
             pintarTarjetaFeed(turno, contenidoTurno, ent);
+            aplicarPostura(turno, ent);
+            mostrarSubtitulo(turno, contenidoTurno, ent);
             $("thinking-text").textContent = `${nombreMostrar} está exponiendo su postura...`;
 
             const pausaLecturaMs = Math.min(3600, Math.max(1750, contenidoTurno.length * 24));
@@ -1805,6 +1878,10 @@
 
     function finalizarVisualmenteDebate() {
         state.hablanteId = null;
+        $("canvas-wrapper").classList.remove("cine");
+        $("subtitulo").hidden = true;
+        clearInterval(timerSubtitulo);
+        setTimeout(mostrarResolucion, 700);
         state.entidades.forEach((e) => {
             if (e.burbuja && e.burbuja.esDiscurso) e.burbuja = null;
         });
@@ -1845,6 +1922,15 @@
             <div class="msg-body"></div>
         `;
         card.querySelector(".msg-body").textContent = contenidoTurno;
+        const postura = POSTURAS[turno.postura];
+        if (postura) {
+            const badge = document.createElement("span");
+            badge.className = "msg-postura";
+            badge.style.setProperty("--p-color", postura.color);
+            badge.textContent = `${postura.texto} · ${turno.confianza ?? "?"}%`;
+            card.querySelector(".msg-head").appendChild(badge);
+            if (turno.postura === "en_contra") card.classList.add("disidente");
+        }
         feed.appendChild(card);
 
         springAnimate(card, { opacity: [0, 1], y: [14, 0] }, { stiffness: 340, damping: 26 });
@@ -1891,6 +1977,8 @@
 
         state.enDeliberacion = true;
         state.cineTour = false;
+        ocultarResolucion();
+        $("canvas-wrapper").classList.add("cine");
         const btnTour = $("btn-cine-tour");
         if (btnTour) btnTour.classList.remove("active");
         state.temaActivo = tema;
@@ -1964,6 +2052,7 @@
                 if (msg.tipo === "sala_inicio") {
                     state.turnosRecibidosWS = 0;
                     state.temaActivo = msg.tema || state.temaActivo;
+                    reiniciarPosturas();
                     $("feed-messages").innerHTML = "";
                     aplicarModoReunion(true);
                 } else if (msg.tipo === "sala_turno") {
@@ -2066,6 +2155,7 @@
         };
 
         $("insp-close").onclick = cerrarInspectorAgente;
+        $("res-cerrar").onclick = ocultarResolucion;
         $("btn-enfocar-agente").onclick = () => {
             const ent = state.entidades.find((e) => e.id === state.seleccionadoInspector);
             if (ent) enfocarCamaraEnAgente(ent);
@@ -2086,6 +2176,7 @@
         $("btn-limpiar-sala").onclick = () => {
             if (state.enDeliberacion) return;
             state.temaActivo = "";
+            reiniciarPosturas();
             state.hablanteId = null;
             aplicarModoReunion(false);
             interpolarCamara("panoramica");

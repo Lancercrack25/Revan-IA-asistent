@@ -191,3 +191,5 @@
 {"timestamp": "2026-12-11 23:29:22", "nivel": "INFO", "modulo": "sala_agentes", "accion": "deliberar_consejo", "resultado": "Tema: software para ganar mas dinero (10 intervenciones)", "detalles": {}}
 {"timestamp": "2026-12-11 23:30:19", "nivel": "INFO", "modulo": "sala_agentes", "accion": "deliberar_consejo", "resultado": "Tema: diseño 3D de un  rover (10 intervenciones)", "detalles": {}}
 {"timestamp": "2026-12-11 23:31:37", "nivel": "INFO", "modulo": "sala_agentes", "accion": "deliberar_consejo", "resultado": "Tema: hackear a jona en overwatch (10 intervenciones)", "detalles": {}}
+{"timestamp": "2026-12-12 23:51:15", "nivel": "INFO", "modulo": "verificacion_permisos", "accion": "chequeo_arranque", "resultado": "Todos los archivos sensibles presentes están OK.", "detalles": {}}
+{"timestamp": "2026-12-13 20:02:41", "nivel": "INFO", "modulo": "verificacion_permisos", "accion": "chequeo_arranque", "resultado": "Todos los archivos sensibles presentes están OK.", "detalles": {}}
