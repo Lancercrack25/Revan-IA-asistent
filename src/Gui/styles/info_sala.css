@@ -757,3 +757,16 @@ body {
 .resolucion-caja button{margin-top:1.4rem;padding:.6rem 1.6rem;cursor:pointer;color:#00f0ff;background:transparent;border:1px solid #00f0ff;border-radius:4px;font:700 .85rem 'Orbitron',sans-serif;letter-spacing:.12em}
 .resolucion-caja button:hover,.resolucion-caja button:focus-visible{background:#00f0ff22;outline:2px solid #00f0ff;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.cine-barra,.cine-vineta{transition:none}}
+
+/* --- Tema suave: menos brillo y un fondo azul pizarra en vez de negro --- */
+body.tema-suave{
+  --bg-base:#0f1b2b;--bg-panel:rgba(22,37,56,.92);--bg-card:rgba(30,47,69,.96);
+  --cyan:#74c7d4;--cyan-soft:rgba(116,199,212,.14);--border:rgba(150,195,215,.22);
+  --red:#e07a92;--green:#82cfa0;--amber:#e2b96b;--text-main:#e9eff5;--text-muted:#a2b3c3;
+  background-image:radial-gradient(circle at 50% 8%,#223a58 0%,var(--bg-base) 78%)}
+body.tema-suave *{text-shadow:none!important}
+body.tema-suave .ambient-glow{opacity:.3}
+body.tema-suave .canvas-wrapper{background:radial-gradient(circle at 50% 42%,#1f3d60 0%,#0e1a2b 90%)}
+body.tema-suave .resolucion-caja,body.tema-suave .sub-nombre{box-shadow:none}
+body.tema-suave .resolucion-caja h2{color:var(--cyan)}
+body.tema-suave .consenso-barra{background:linear-gradient(90deg,#e07a92,#e2b96b 50%,#82cfa0)}

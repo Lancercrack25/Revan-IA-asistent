@@ -481,6 +481,23 @@
     const paquetes3D = [];
     const pulsosHaz3D = [];
 
+    // --- TEMA: suave (por defecto) o neón original ---
+    let bloomPassRef = null;
+    let temaSuave = true;
+    try { temaSuave = localStorage.getItem("sala_tema") !== "neon"; } catch { /* sin almacenamiento */ }
+    document.body.classList.toggle("tema-suave", temaSuave);
+
+    function aplicarTema(suave) {
+        document.body.classList.toggle("tema-suave", suave);
+        if (bloomPassRef) {
+            bloomPassRef.strength = suave ? 0.2 : 0.82;
+            bloomPassRef.threshold = suave ? 0.6 : 0.24;
+        }
+        if (renderer) renderer.toneMappingExposure = suave ? 0.92 : 1.45;
+        if (scene && scene.fog) scene.fog.color.set(suave ? 0x0e1a2b : 0x020510);
+        if (nucleoMesaLuz) nucleoMesaLuz.intensity = suave ? 1.3 : 3.0;
+    }
+
     // --- 4. CONSTRUCCIÓN DE LA CIUDADELA 3D ---
     function initThreeScene() {
         const canvas = $("mindscape-3d-canvas");
@@ -514,7 +531,7 @@
         ) {
             try {
                 const renderPass = new THREE.RenderPass(scene, camera);
-                const bloomPass = new THREE.UnrealBloomPass(
+                bloomPassRef = new THREE.UnrealBloomPass(
                     new THREE.Vector2(Math.max(rect.width, 1), Math.max(rect.height, 1)),
                     0.82,
                     0.48,
@@ -522,7 +539,7 @@
                 );
                 composer = new THREE.EffectComposer(renderer);
                 composer.addPass(renderPass);
-                composer.addPass(bloomPass);
+                composer.addPass(bloomPassRef);
             } catch {
                 composer = null;
             }
@@ -605,6 +622,7 @@
         }
 
         configurarInteraccion3D(THREE, canvas);
+        aplicarTema(temaSuave);
         return true;
     }
 
@@ -2095,6 +2113,14 @@
         }
         sincronizarRosterBackend();
         conectarWS();
+
+        $("btn-tema").classList.toggle("active", temaSuave);
+        $("btn-tema").onclick = () => {
+            temaSuave = !temaSuave;
+            try { localStorage.setItem("sala_tema", temaSuave ? "suave" : "neon"); } catch { /* sin almacenamiento */ }
+            $("btn-tema").classList.toggle("active", temaSuave);
+            aplicarTema(temaSuave);
+        };
 
         $("btn-toggle-sfx").onclick = () => {
             audioSystem.sfxEnabled = !audioSystem.sfxEnabled;
