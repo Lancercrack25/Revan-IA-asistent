@@ -344,3 +344,5 @@ def _empaquetar_turno(agente_id: str, texto: str, ronda: int, es_veredicto: bool
         "postura": postura,
         "confianza": confianza,
     }
+
+#20°39'22.3"N 103°18'24.0"W
