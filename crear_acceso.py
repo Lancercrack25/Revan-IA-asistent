@@ -72,11 +72,6 @@ def main():
         print("[Aviso] Falta assets/revan.ico. Ejecuta primero: python convertir_icono.py")
 
     argumentos = f'"{launcher}"'
-    escritorio = obtener_escritorio()
-    lnk_escritorio = os.path.join(escritorio, "REVAN AI.lnk")
-    crear_lnk(lnk_escritorio, python_bin, argumentos, raiz, icono)
-    print(f"[OK] Acceso directo creado en Escritorio: {lnk_escritorio}")
-
     menu_inicio = os.path.join(
         os.path.expanduser("~"),
         "AppData",
@@ -86,11 +81,10 @@ def main():
         "Start Menu",
         "Programs",
     )
-    if os.path.isdir(menu_inicio):
-        lnk_inicio = os.path.join(menu_inicio, "REVAN AI.lnk")
-        crear_lnk(lnk_inicio, python_bin, argumentos, raiz, icono)
-        print(f"[OK] Acceso directo creado en Menú Inicio: {lnk_inicio}")
-
+    os.makedirs(menu_inicio, exist_ok=True)
+    lnk_inicio = os.path.join(menu_inicio, "REVAN AI.lnk")
+    crear_lnk(lnk_inicio, python_bin, argumentos, raiz, icono)
+    print(f"[OK] Acceso directo creado en Menú Inicio: {lnk_inicio}")
 
 if __name__ == "__main__":
     main()
