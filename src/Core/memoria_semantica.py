@@ -16,9 +16,10 @@ from src.Database.conexion import liberar_conexion, obtener_conexion_pool
 MAX_CARACTERES_EMBEDDING = 1800
 COOLDOWN_410_SEGUNDOS = 3600
 GUARDAR_SIN_EMBEDDING = False
+DISABLE_EMBEDDINGS_DEFAULT = True
 
 _cliente_nim = None
-_MODELO_EMBEDDING = "nvidia/nv-embedqa-e5-v5"
+_MODELO_EMBEDDING = ""
 _EMBEDDINGS_BLOQUEADOS_HASTA = 0.0
 
 
@@ -55,15 +56,38 @@ def _obtener_cliente_nim():
     return _cliente_nim
 
 
-def _embeddings_deshabilitados(ajustes: dict) -> bool:
-    valor_ajustes = ajustes.get("DISABLE_EMBEDDINGS")
-    if isinstance(valor_ajustes, bool):
-        return valor_ajustes
-    if isinstance(valor_ajustes, str):
-        return valor_ajustes.strip().lower() in {"1", "true", "yes", "si", "sí"}
+def _parsear_bool(valor):
+    if isinstance(valor, bool):
+        return valor
+    if isinstance(valor, (int, float)):
+        return bool(valor)
+    if isinstance(valor, str):
+        limpio = valor.strip().lower()
+        if limpio in {"1", "true", "yes", "si", "sí", "on"}:
+            return True
+        if limpio in {"0", "false", "no", "off"}:
+            return False
+    return None
 
-    valor_env = os.getenv("DISABLE_EMBEDDINGS", "").strip().lower()
-    return valor_env in {"1", "true", "yes", "si", "sí"}
+
+def _embeddings_deshabilitados(ajustes: dict) -> bool:
+    for clave in ("DISABLE_EMBEDDINGS", "EMBEDDINGS_DISABLED"):
+        if clave in ajustes:
+            parsed = _parsear_bool(ajustes.get(clave))
+            if parsed is not None:
+                return parsed
+        env_val = os.getenv(clave)
+        if env_val is not None:
+            parsed = _parsear_bool(env_val)
+            if parsed is not None:
+                return parsed
+
+    # Si se define explícitamente un modelo en ajustes/entorno y no se deshabilitó, permitirlo.
+    modelo_cfg = (ajustes.get("EMBEDDING_MODEL") or os.getenv("EMBEDDING_MODEL") or "").strip()
+    if modelo_cfg:
+        return False
+
+    return DISABLE_EMBEDDINGS_DEFAULT
 
 
 def _generar_embedding(texto: str, input_type: str = "passage"):
@@ -81,12 +105,15 @@ def _generar_embedding(texto: str, input_type: str = "passage"):
     if ahora < _EMBEDDINGS_BLOQUEADOS_HASTA:
         return None
 
-    texto = texto[:MAX_CARACTERES_EMBEDDING]
     modelo = (
         ajustes.get("EMBEDDING_MODEL")
         or os.getenv("EMBEDDING_MODEL")
         or _MODELO_EMBEDDING
     ).strip()
+    if not modelo:
+        return None
+
+    texto = texto[:MAX_CARACTERES_EMBEDDING]
 
     try:
         cliente = _obtener_cliente_nim()
