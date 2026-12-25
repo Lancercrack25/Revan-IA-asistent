@@ -9,6 +9,7 @@ from src.Security.sandbox import ejecutar_codigo_python
 from src.Security.confirmation import GestorConfirmacion
 from src.Security.rate_limiter import permitir_accion
 from src.Security.auditoria import registrar_evento, NIVEL_INFO, NIVEL_ADVERTENCIA
+from src.Core.skills_loader import skills_para
 
 _LLAVES_PERMITIDAS = {"CODER_API_KEY", "NVIDIA_NIM_API_KEY", "NVIDIA_API_KEY"}
 _MODELO_POR_DEFECTO = "meta/llama-3.3-70b-instruct"
@@ -139,7 +140,7 @@ def generar_codigo(descripcion_tarea: str, api_key: str = None, modelo: str = No
         raise ValueError("Falta la 'CODER_API_KEY' o 'NVIDIA_NIM_API_KEY' en la configuración.")
 
     modelo_final = _obtener_modelo(modelo)
-    url = "[https://integrate.api.nvidia.com/v1/chat/completions](https://integrate.api.nvidia.com/v1/chat/completions)"
+    url = "https://integrate.api.nvidia.com/v1/chat/completions"
 
     headers = {
         "Authorization": f"Bearer {api_key}",
@@ -150,7 +151,7 @@ def generar_codigo(descripcion_tarea: str, api_key: str = None, modelo: str = No
     payload = {
         "model": modelo_final,
         "messages": [
-            {"role": "system", "content": _SYSTEM_PROMPT_CODER},
+            {"role": "system", "content": f"{_SYSTEM_PROMPT_CODER}\n\n{skills_para(descripcion_tarea, 'coder')}"},
             {"role": "user", "content": descripcion_tarea},
         ],
         "temperature": 0.2,
@@ -310,7 +311,6 @@ def ejecutar_tarea_codigo(descripcion_tarea: str, api_key: str = None) -> str:
         descripcion=f"ejecutar este código (riesgo: {etiquetas}):\n\n{codigo}",
         callback_confirmar=lambda: _ejecutar_y_formatear(codigo, ruta_guardado),
     )
-
 
 def procesar_confirmacion_codigo(texto_respuesta: str):
     return _gestor_confirmacion_codigo.procesar_respuesta(texto_respuesta)
