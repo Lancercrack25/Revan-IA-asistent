@@ -108,3 +108,14 @@ def lanzar_videojuego(nombre_juego) -> str:
 
     except Exception as e:
         return f"Fallo crítico al intentar abrir el juego: {str(e)}"
+
+
+def es_juego_conocido(nombre: str) -> bool:
+    """True si el nombre coincide con un juego de Escritorio/Juegos o con Minecraft."""
+    norm = _normalizar(nombre)
+    if len(norm) < 3:
+        return False
+    if "minecraft" in norm:
+        return True
+    accesos = _listar_accesos(os.path.join(obtener_ruta_escritorio(), "Juegos"))
+    return bool(accesos and _buscar_mejor_coincidencia(nombre, accesos, umbral=0.75))

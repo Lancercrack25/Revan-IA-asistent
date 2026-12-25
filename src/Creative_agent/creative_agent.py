@@ -13,6 +13,10 @@ from src.Security.auditoria import registrar_evento, NIVEL_INFO, NIVEL_ADVERTENC
 _LLAVES_PERMITIDAS = {"CREATIVE_API_KEY", "NVIDIA_NIM_API_KEY", "NVIDIA_API_KEY"}
 _MODELO_POR_DEFECTO = "meta/llama-3.3-70b-instruct"
 
+TIMEOUT_CHAT_CREATIVO = float(os.getenv("CREATIVE_CHAT_TIMEOUT", "14.0"))
+TIMEOUT_IMAGEN_NVIDIA = float(os.getenv("CREATIVE_IMG_TIMEOUT", "12.0"))
+TIMEOUT_IMAGEN_FALLBACK = float(os.getenv("CREATIVE_FALLBACK_TIMEOUT", "12.0"))
+
 
 def _leer_config_creativa() -> dict:
     """Lee únicamente las credenciales y modelo necesarios desde 'config/*.json' sin contaminar os.environ."""
@@ -75,7 +79,8 @@ def generar_contenido_creativo(descripcion_tarea: str, api_key: str = None,
     client = OpenAI(
         base_url="https://integrate.api.nvidia.com/v1",
         api_key=api_key,
-        timeout=20.0
+        timeout=TIMEOUT_CHAT_CREATIVO,
+        max_retries=1,
     )
 
     respuesta = client.chat.completions.create(
@@ -97,7 +102,7 @@ def _generar_imagen_nvidia(prompt_imagen: str, api_key: str) -> str:
     headers = {
         "Authorization": f"Bearer {api_key}",
         "Accept": "application/json",
-        "Content-Type": "application/json"
+        "Content-Type": "application/json",
     }
 
     payload = {
@@ -105,10 +110,10 @@ def _generar_imagen_nvidia(prompt_imagen: str, api_key: str) -> str:
         "mode": "text-to-image",
         "aspect_ratio": "1:1",
         "model": "sd3",
-        "output_format": "jpeg"
+        "output_format": "jpeg",
     }
 
-    response = requests.post(url, headers=headers, json=payload, timeout=15)
+    response = requests.post(url, headers=headers, json=payload, timeout=TIMEOUT_IMAGEN_NVIDIA)
 
     if response.status_code == 200:
         datos = response.json()
@@ -129,7 +134,7 @@ def _generar_imagen_fallback(prompt_imagen: str) -> bytes:
         f"?width=1024&height=1024&nologo=true&seed={int(time.time())}"
     )
 
-    resp = requests.get(url_fallback, timeout=15)
+    resp = requests.get(url_fallback, timeout=TIMEOUT_IMAGEN_FALLBACK)
     if resp.status_code == 200 and len(resp.content) > 1000:
         return resp.content
     raise Exception(f"Fallback HTTP {resp.status_code}")
@@ -142,24 +147,30 @@ def generar_imagen(prompt_imagen: str, api_key: str = None) -> str:
     api_key = _obtener_api_key(api_key)
 
     prompt_limpio = re.sub(
-        r'^(revan\s+)?(crea|genera|dibuja)\s+(una\s+imagen\s+(de|sobre)|un\s+dibujo\s+(de|sobre)|imagen\s+(de|sobre))\s*',
-        '',
+        r"^(revan\s+)?(crea|genera|dibuja)\s+(una\s+imagen\s+(de|sobre)|un\s+dibujo\s+(de|sobre)|imagen\s+(de|sobre))\s*",
+        "",
         prompt_imagen,
-        flags=re.IGNORECASE
+        flags=re.IGNORECASE,
     ).strip()
     if not prompt_limpio:
         prompt_limpio = prompt_imagen
 
     contenido_bytes = None
     metodo_usado = ""
+    error_nvidia = ""
 
     # Intento 1: NVIDIA NIM
     if api_key:
         try:
             image_b64 = _generar_imagen_nvidia(prompt_limpio, api_key)
-            contenido_bytes = base64.b64decode(image_b64)
-            metodo_usado = "NVIDIA NIM (Stable Diffusion 3)"
+            decoded = base64.b64decode(image_b64)
+            if len(decoded) > 500:
+                contenido_bytes = decoded
+                metodo_usado = "NVIDIA NIM (Stable Diffusion 3)"
+            else:
+                error_nvidia = "Respuesta base64 vacía o corrupta"
         except Exception as e:
+            error_nvidia = str(e)
             registrar_evento(
                 modulo="creative_agent",
                 accion="generar_imagen_nvidia_failed",
@@ -179,7 +190,8 @@ def generar_imagen(prompt_imagen: str, api_key: str = None) -> str:
                 resultado=f"Error en fallback: {e}",
                 nivel=NIVEL_ADVERTENCIA,
             )
-            return f"Señor, no fue posible sintetizar la imagen en este momento: {e}"
+            detalle_nim = f" (NIM: {error_nvidia})" if error_nvidia else ""
+            return f"Señor, no fue posible sintetizar la imagen en este momento: {e}{detalle_nim}"
 
     # Guardar en disco
     try:
@@ -197,12 +209,18 @@ def generar_imagen(prompt_imagen: str, api_key: str = None) -> str:
             f"Vista previa: /creatividad/{nombre_archivo}"
         )
     except Exception as e:
+        registrar_evento(
+            modulo="creative_agent",
+            accion="guardar_imagen_failed",
+            resultado=f"Error al guardar imagen: {e}",
+            nivel=NIVEL_ADVERTENCIA,
+        )
         return f"La imagen se generó pero hubo un error al guardar en disco: {e}"
 
 
 def _slug_desde_tarea(descripcion_tarea: str) -> str:
-    slug = re.sub(r'[^a-zA-Z0-9]+', '_', descripcion_tarea.strip().lower())
-    return slug.strip('_')[:40] or "creacion"
+    slug = re.sub(r"[^a-zA-Z0-9]+", "_", descripcion_tarea.strip().lower())
+    return slug.strip("_")[:40] or "creacion"
 
 
 def guardar_texto_generado(contenido: str, descripcion_tarea: str) -> str:
@@ -221,13 +239,18 @@ def guardar_texto_generado(contenido: str, descripcion_tarea: str) -> str:
 
 
 def guardar_bytes_imagen(contenido_bytes: bytes, prompt_imagen: str) -> str:
-    """Guarda directamente los bytes de la imagen en formato PNG en el Escritorio."""
+    """Guarda directamente los bytes de la imagen en el Escritorio."""
     from src.Services.os_service import obtener_ruta_escritorio
+
+    if not contenido_bytes or len(contenido_bytes) < 100:
+        raise ValueError("Bytes de imagen inválidos o vacíos.")
 
     carpeta_destino = os.path.join(obtener_ruta_escritorio(), "Creatividad_REVAN")
     os.makedirs(carpeta_destino, exist_ok=True)
 
-    nombre_archivo = f"img_{_slug_desde_tarea(prompt_imagen)}_{time.strftime('%Y%m%d_%H%M%S')}.png"
+    # Detección simple de firma JPEG vs PNG para evitar extensión engañosa
+    ext = ".jpg" if contenido_bytes[:2] == b"\xff\xd8" else ".png"
+    nombre_archivo = f"img_{_slug_desde_tarea(prompt_imagen)}_{time.strftime('%Y%m%d_%H%M%S')}{ext}"
     ruta_completa = os.path.join(carpeta_destino, nombre_archivo)
 
     with open(ruta_completa, "wb") as f:
@@ -278,12 +301,28 @@ def generar_avatar_verdadera_forma(estilo: str = "", api_key: str = None) -> str
     if api_key:
         try:
             image_b64 = _generar_imagen_nvidia(prompt_avatar, api_key)
-            contenido_bytes = base64.b64decode(image_b64)
-        except Exception:
-            pass
+            decoded = base64.b64decode(image_b64)
+            if len(decoded) > 500:
+                contenido_bytes = decoded
+        except Exception as e:
+            registrar_evento(
+                modulo="creative_agent",
+                accion="avatar_nvidia_failed",
+                resultado=f"Fallo NVIDIA avatar ({e}). Usando fallback...",
+                nivel=NIVEL_ADVERTENCIA,
+            )
 
     if not contenido_bytes:
-        contenido_bytes = _generar_imagen_fallback(prompt_avatar)
+        try:
+            contenido_bytes = _generar_imagen_fallback(prompt_avatar)
+        except Exception as e:
+            registrar_evento(
+                modulo="creative_agent",
+                accion="avatar_fallback_failed",
+                resultado=f"Fallo fallback avatar ({e}).",
+                nivel=NIVEL_ADVERTENCIA,
+            )
+            raise
 
     base_dir = Path(__file__).resolve().parent.parent.parent
     carpeta_web = base_dir / "src" / "Interfaces" / "web"

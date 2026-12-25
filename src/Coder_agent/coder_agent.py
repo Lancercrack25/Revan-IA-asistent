@@ -12,6 +12,9 @@ from src.Security.auditoria import registrar_evento, NIVEL_INFO, NIVEL_ADVERTENC
 
 _LLAVES_PERMITIDAS = {"CODER_API_KEY", "NVIDIA_NIM_API_KEY", "NVIDIA_API_KEY"}
 _MODELO_POR_DEFECTO = "meta/llama-3.3-70b-instruct"
+TIMEOUT_CODER = float(os.getenv("CODER_TIMEOUT_SEG", "20.0"))
+
+_SESSION_HTTP = requests.Session()
 
 
 def _leer_config_coder() -> dict:
@@ -34,46 +37,51 @@ def _leer_config_coder() -> dict:
                 pass
     return config
 
+
 _PATRONES_RIESGO = {
     "archivos": [
-        r'\bopen\s*\(',
-        r'\bos\.remove\b',
-        r'\bos\.rmdir\b',
-        r'\bos\.unlink\b',
-        r'\bshutil\.',
-        r'\brmtree\b',
-        r'\bos\.rename\b',
-        r'\bos\.replace\b',
-        r'\bpathlib\b',
-        r'\bPath\s*\(',
+        r"\bopen\s*\(",
+        r"\bos\.remove\b",
+        r"\bos\.rmdir\b",
+        r"\bos\.unlink\b",
+        r"\bos\.startfile\b",
+        r"\bshutil\.",
+        r"\brmtree\b",
+        r"\bos\.rename\b",
+        r"\bos\.replace\b",
+        r"\bpathlib\b",
+        r"\bPath\s*\(",
     ],
     "red": [
-        r'\bsocket\.',
-        r'\brequests\.',
-        r'\burllib\.',
-        r'\bhttp\.client\b',
-        r'\bftplib\b',
-        r'\bsmtplib\b',
+        r"\bsocket\.",
+        r"\brequests\.",
+        r"\burllib\.",
+        r"\bhttp\.client\b",
+        r"\bftplib\b",
+        r"\bsmtplib\b",
+        r"\baiohttp\b",
+        r"\bhttpx\b",
     ],
     "hardware (serial/GPIO)": [
-        r'\bserial\.',
-        r'\bSerial\s*\(',
-        r'\bpyserial\b',
-        r'\bsmbus\b',
-        r'\bRPi\.GPIO\b',
-        r'\bboard\.',
-        r'\bbusio\.',
+        r"\bserial\.",
+        r"\bSerial\s*\(",
+        r"\bpyserial\b",
+        r"\bsmbus\b",
+        r"\bRPi\.GPIO\b",
+        r"\bboard\.",
+        r"\bbusio\.",
     ],
     "subprocesos y ejecución dinámica": [
-        r'\bsubprocess\.',
-        r'\bos\.system\b',
-        r'\bos\.popen\b',
-        r'\b__import__\b',
-        r'\bimportlib\b',
-        r'\bexec\s*\(',
-        r'\beval\s*\(',
-        r'\bctypes\b',
-        r'\bwinreg\b',
+        r"\bsubprocess\.",
+        r"\bos\.system\b",
+        r"\bos\.popen\b",
+        r"\b__import__\b",
+        r"\bimportlib\b",
+        r"\bexec\s*\(",
+        r"\beval\s*\(",
+        r"\bcompile\s*\(",
+        r"\bctypes\b",
+        r"\bwinreg\b",
     ],
 }
 
@@ -115,22 +123,23 @@ def _limpiar_codigo_generado(texto: str) -> str:
     """Quita envoltorios de markdown si el modelo los incluyó por error."""
     texto = (texto or "").strip()
     texto = re.sub(
-        r'^```(?:python|cpp|c\+\+|cs|csharp|java|rust|go|javascript|js|html|php|ino)?\s*\n?',
-        '',
+        r"^```(?:python|cpp|c\+\+|cs|csharp|java|rust|go|javascript|js|html|php|ino)?\s*\n?",
+        "",
         texto,
+        flags=re.IGNORECASE,
     )
-    texto = re.sub(r'\n?```$', '', texto)
+    texto = re.sub(r"\n?```$", "", texto)
     return texto.strip()
 
 
 def generar_codigo(descripcion_tarea: str, api_key: str = None, modelo: str = None) -> str:
     """Genera código mediante llamada REST limpia."""
-    api_key = api_key or _obtener_api_key()
+    api_key = (api_key or _obtener_api_key()).strip()
     if not api_key:
         raise ValueError("Falta la 'CODER_API_KEY' o 'NVIDIA_NIM_API_KEY' en la configuración.")
 
     modelo_final = _obtener_modelo(modelo)
-    url = "https://integrate.api.nvidia.com/v1/chat/completions"
+    url = "[https://integrate.api.nvidia.com/v1/chat/completions](https://integrate.api.nvidia.com/v1/chat/completions)"
 
     headers = {
         "Authorization": f"Bearer {api_key}",
@@ -148,20 +157,24 @@ def generar_codigo(descripcion_tarea: str, api_key: str = None, modelo: str = No
         "max_tokens": 2000,
     }
 
-    response = requests.post(url, headers=headers, json=payload, timeout=20)
+    response = _SESSION_HTTP.post(url, headers=headers, json=payload, timeout=TIMEOUT_CODER)
 
     if response.status_code == 200:
         datos = response.json()
-        codigo = datos["choices"][0]["message"]["content"]
+        choices = datos.get("choices") or []
+        if not choices:
+            raise Exception("Respuesta de NVIDIA NIM sin 'choices'.")
+        mensaje = choices[0].get("message") or {}
+        codigo = mensaje.get("content") or ""
         return _limpiar_codigo_generado(codigo)
-    else:
-        raise Exception(f"Error HTTP {response.status_code}: {response.text[:200]}")
+
+    raise Exception(f"Error HTTP {response.status_code}: {response.text[:200]}")
+
 
 def detectar_formato(codigo: str):
     """Determina la sintaxis y extensión adecuada para el lenguaje generado."""
     c_str = codigo.lower()
 
-    # Si es sintaxis Python válida, es Python (aunque mencione 'const ' o 'function ')
     if "console.log(" not in c_str:
         try:
             ast.parse(codigo)
@@ -187,6 +200,7 @@ def detectar_formato(codigo: str):
         return "HTML", ".html"
     return "Python", ".py"
 
+
 def detectar_riesgo(codigo: str):
     """Analiza el código Python buscando operaciones sensibles."""
     categorias_detectadas = []
@@ -196,9 +210,11 @@ def detectar_riesgo(codigo: str):
 
     return (len(categorias_detectadas) > 0), categorias_detectadas
 
+
 def _slug_desde_tarea(descripcion_tarea: str) -> str:
-    slug = re.sub(r'[^a-zA-Z0-9]+', '_', descripcion_tarea.strip().lower())
-    return slug.strip('_')[:40] or "tarea"
+    slug = re.sub(r"[^a-zA-Z0-9]+", "_", descripcion_tarea.strip().lower())
+    return slug.strip("_")[:40] or "tarea"
+
 
 def guardar_codigo_generado(codigo: str, descripcion_tarea: str, extension: str) -> str:
     """Guarda copia permanente en Escritorio/Codigos_REVAN."""
@@ -213,6 +229,7 @@ def guardar_codigo_generado(codigo: str, descripcion_tarea: str, extension: str)
     with open(ruta_completa, "w", encoding="utf-8") as f:
         f.write(codigo)
     return ruta_completa
+
 
 def _ejecutar_y_formatear(codigo: str, ruta_guardado: str) -> str:
     resultado_sandbox = ejecutar_codigo_python(codigo)
@@ -231,7 +248,6 @@ def _ejecutar_y_formatear(codigo: str, ruta_guardado: str) -> str:
 
 def ejecutar_tarea_codigo(descripcion_tarea: str, api_key: str = None) -> str:
     """Punto de entrada principal para la generación y ejecución de código."""
-    # Permite responder 'confirma' / 'cancela' también desde la terminal de /coder
     respuesta = procesar_confirmacion_codigo(descripcion_tarea)
     if respuesta:
         return respuesta
@@ -289,12 +305,12 @@ def ejecutar_tarea_codigo(descripcion_tarea: str, api_key: str = None) -> str:
         resultado=f"Tarea: '{descripcion_tarea[:80]}' | Riesgo detectado: {categorias or 'ninguno'}",
         nivel=NIVEL_INFO,
     )
-    # El sandbox no aísla archivos ni red: SIEMPRE se confirma antes de ejecutar
     etiquetas = ", ".join(categorias) if necesita_confirmacion else "nada detectado (revíselo igualmente)"
     return _gestor_confirmacion_codigo.solicitar(
         descripcion=f"ejecutar este código (riesgo: {etiquetas}):\n\n{codigo}",
         callback_confirmar=lambda: _ejecutar_y_formatear(codigo, ruta_guardado),
     )
+
 
 def procesar_confirmacion_codigo(texto_respuesta: str):
     return _gestor_confirmacion_codigo.procesar_respuesta(texto_respuesta)
