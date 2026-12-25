@@ -5,6 +5,7 @@ import re
 import logging
 import threading
 import importlib.util as _importlib_util
+import webbrowser
 from pathlib import Path
 
 logger = logging.getLogger("REVAN.NimClient")
@@ -36,7 +37,7 @@ from src.Automation.System_commands import (
     crear_y_abrir_hoja_excel,
     controlar_multimedia,
 )
-from src.Automation.games_actions import lanzar_videojuego
+from src.Automation.games_actions import lanzar_videojuego, es_juego_conocido
 from src.Core.memoria_semantica import guardar_intercambio, buscar_memoria_semantica
 from src.Automation.work_apps_actions import (
     abrir_teams,
@@ -1065,6 +1066,126 @@ class NimClient:
         except Exception:
             return None
 
+    # Modelo de respaldo si el principal falla
+    _MODELO_RESPALDO = "nvidia/nemotron-3.5-lightning-30b-a3b"
+
+    def _llamar_llm(self, kwargs: dict):
+        """Llama al modelo principal y, si falla, al de respaldo."""
+        modelos = [self.modelo]
+        if self.modelo != self._MODELO_RESPALDO:
+            modelos.append(self._MODELO_RESPALDO)
+
+        ultimo_error = None
+        for modelo in modelos:
+            llamada = dict(kwargs, model=modelo)
+            llamada.pop("extra_body", None)
+            if "nemotron" in modelo.lower():
+                llamada["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
+            try:
+                cliente = self.client.with_options(timeout=20.0, max_retries=1)
+                respuesta = cliente.chat.completions.create(**llamada)
+                if not respuesta.choices:
+                    raise RuntimeError("el modelo devolvió una respuesta vacía")
+                return respuesta
+            except Exception as e:
+                logger.warning(f"Falló el modelo '{modelo}': {type(e).__name__}: {e}")
+                ultimo_error = e
+                # Con una API key inválida no sirve probar otro modelo
+                if getattr(e, "status_code", None) == 401:
+                    break
+        raise ultimo_error
+
+    @staticmethod
+    def _explicar_error(e: Exception) -> str:
+        codigo = getattr(e, "status_code", None)
+        tipo = type(e).__name__
+        if codigo in (401, 403):
+            causa = "NVIDIA rechazó la API key. Revise o genere una nueva"
+        elif codigo in (404, 410):
+            causa = "el modelo configurado ya no está disponible"
+        elif codigo == 429:
+            causa = "se alcanzó el límite de peticiones de NVIDIA. Espere un minuto"
+        elif codigo == 400:
+            causa = "NVIDIA rechazó la petición. El detalle está en la consola"
+        elif codigo and codigo >= 500:
+            causa = "los servidores de NVIDIA están fallando"
+        elif "Timeout" in tipo:
+            causa = "el modelo tardó demasiado en responder"
+        elif "Connection" in tipo:
+            causa = "no hay conexión con NVIDIA. Revise su internet"
+        else:
+            causa = f"ocurrió un error interno de tipo {tipo}. El detalle está en la consola"
+        return f"Señor, no pude procesar la orden: {causa}."
+
+    def _orden_directa(self, texto: str):
+        """Ejecuta órdenes simples sin usar el modelo. Devuelve None si no aplica."""
+        t = texto.strip().strip(".!?¡¿ ")
+        t = re.sub(r"^(?:(?:oye|hey)\s+)?(?:rev[aá]n)[,\s]+", "", t, flags=re.I)
+        t = re.sub(r"^(?:por favor[,\s]+)?(?:(?:puedes|podr[ií]as|quiero que)\s+)?", "", t, flags=re.I)
+        t = re.sub(r"[,\s]+por favor$", "", t, flags=re.I).strip()
+        if not t:
+            return None
+
+        # Órdenes compuestas o de otros módulos: que las resuelva el modelo
+        if re.search(r"\b(word|excel|documento|carpeta|correos?|notas?|whatsapp|mensaje|resumen)\b", t, re.I) \
+                and not re.fullmatch(r"(?:abre|abrir|abras)\s+(?:el |la )?(?:word|excel|whatsapp|bloc de notas)", t, re.I):
+            return None
+        if re.search(r"\b(?:y|luego|despu[eé]s)\s+(?:abre|crea|guarda|manda|env[ií]a|haz|escribe)", t, re.I):
+            return None
+
+        abrir = r"(?:abre|abrir|abras|abreme|ábreme|inicia|iniciar|lanza|lanzar|ejecuta)"
+        buscar = r"(?:busca|b[uú]scame|buscar|busques|googlea)"
+        poner = r"(?:pon|ponme|poner|pongas|reproduce|reproducir|reproduzcas)"
+
+        def hacer(herramienta, **args):
+            return self._ejecutar_herramienta(herramienta, args)
+
+        # --- YouTube ---
+        if re.fullmatch(rf"{abrir}\s+(?:el\s+)?youtube", t, re.I):
+            webbrowser.open("https://www.youtube.com")
+            return "YouTube abierto, Señor."
+        for patron in (
+            rf"{abrir}\s+youtube\s+y\s+(?:{buscar}|{poner})\s+(.+)",
+            rf"(?:{buscar}|{poner})\s+(.+?)\s+en\s+youtube",
+            rf"(?:{buscar}|{poner})\s+en\s+youtube\s+(.+)",
+            rf"{poner}\s+(?:el\s+|un\s+)?(?:video|m[uú]sica|canci[oó]n)\s+(?:de\s+)?(.+)",
+        ):
+            m = re.fullmatch(patron, t, re.I)
+            if m:
+                return hacer("reproducir_video", busqueda=m.group(1))
+
+        # --- Búsqueda en Google ---
+        m = re.fullmatch(
+            rf"{buscar}\s+(?:en\s+(?:google|internet)\s+)?(?:(?:informaci[oó]n\s+)?(?:sobre|acerca de)\s+)?(.+?)(?:\s+en\s+(?:google|internet))?",
+            t, re.I)
+        if m:
+            return hacer("buscar_en_navegador", consulta=m.group(1))
+
+        # --- Juegos ---
+        m = re.fullmatch(rf"(?:juega|jugar|{abrir}\s+(?:el\s+)?juego(?:\s+de)?)\s+(.+)", t, re.I)
+        if m:
+            return hacer("lanzar_videojuego", nombre_juego=m.group(1))
+
+        # --- Aplicaciones ---
+        m = re.fullmatch(rf"{abrir}\s+(?:el\s+|la\s+)?(.+)", t, re.I)
+        if m:
+            objetivo = m.group(1).strip()
+            clave = objetivo.lower()
+            trabajo = {"teams": "teams", "outlook": "outlook", "vscode": "vscode",
+                       "visual studio code": "vscode", "meet": "meet", "google meet": "meet",
+                       "drive": "drive", "google drive": "drive"}
+            if clave in trabajo:
+                return hacer("abrir_aplicacion_trabajo", app=trabajo[clave])
+            if clave in ("word", "excel"):
+                return hacer("abrir_office", app=clave)
+            if clave in ("calculadora", "bloc de notas", "navegador", "chrome", "brave",
+                         "discord", "whatsapp", "steam", "xbox"):
+                return hacer("abrir_aplicacion", nombre=clave)
+            if es_juego_conocido(objetivo):
+                return hacer("lanzar_videojuego", nombre_juego=objetivo)
+
+        return None
+
     def procesar_orden(self, texto_usuario: str) -> str:
         if not texto_usuario or not texto_usuario.strip():
             return "A sus órdenes, Señor."
@@ -1084,6 +1205,19 @@ class NimClient:
                 pass
 
         with self._lock:
+            # 2. Órdenes simples: se ejecutan aunque NVIDIA esté caído
+            try:
+                directa = self._orden_directa(texto_usuario)
+            except Exception:
+                logger.exception("Falló la orden directa")
+                directa = None
+            if directa:
+                self.historial.append({"role": "user", "content": texto_usuario})
+                self.historial.append({"role": "assistant", "content": str(directa)})
+                self._recortar_historial_seguro(max_mensajes=12)
+                transmitir_desde_hilo_externo("ESPERA", "#0077ff")
+                return str(directa)
+
             transmitir_desde_hilo_externo("PENSANDO", "#ffaa00")
 
             nota_ctx = ""
@@ -1095,9 +1229,6 @@ class NimClient:
             recuerdos = self._recuerdos_para(texto_usuario)
             self.historial.append({"role": "user", "content": texto_usuario + nota_ctx})
 
-            extra_body = {}
-            if "nemotron" in self.modelo.lower():
-                extra_body = {"chat_template_kwargs": {"enable_thinking": False}}
             try:
                 # Bucle Agéntico ReAct: permite encadenar hasta 5 herramientas en un mismo turno
                 for _ in range(5):
@@ -1114,9 +1245,7 @@ class NimClient:
                         "temperature": 0.3,
                         "max_tokens": 2048,
                     }
-                    if extra_body:
-                        kwargs_llamada["extra_body"] = extra_body
-                    respuesta = self.client.chat.completions.create(**kwargs_llamada)
+                    respuesta = self._llamar_llm(kwargs_llamada)
                     mensaje = respuesta.choices[0].message
                     if mensaje.tool_calls:
                         self.historial.append({
@@ -1190,7 +1319,7 @@ class NimClient:
                 return "Señor, llegué al límite de pasos y la tarea puede estar incompleta. Revise el resultado."
 
             except Exception as e:
-                logger.error(f"Error en NimClient.procesar_orden: {e}")
+                logger.exception(f"Error en NimClient.procesar_orden: {e}")
                 transmitir_desde_hilo_externo("ESPERA", "#0077ff")
                 if ejecutadas:
                     # Ya hubo efectos reales: se conserva el registro para no repetirlos
@@ -1202,7 +1331,7 @@ class NimClient:
                     return aviso
                 # Sin efectos: rollback completo del turno
                 self.historial = self.historial[:indice_inicio_turno]
-                return "Mis disculpas, Señor. Mi núcleo de procesamiento falló; intente de nuevo."
+                return self._explicar_error(e)
 
     def generar_respuesta(self, orden_usuario: str, max_iteraciones: int = 4) -> str:
         return self.procesar_orden(orden_usuario)
