@@ -1230,7 +1230,6 @@ class NimClient:
             self.historial.append({"role": "user", "content": texto_usuario + nota_ctx})
 
             try:
-                # Bucle Agéntico ReAct: permite encadenar hasta 5 herramientas en un mismo turno
                 for _ in range(5):
                     mensajes = list(self.historial)
                     if recuerdos:
@@ -1263,7 +1262,6 @@ class NimClient:
                                 for tc in mensaje.tool_calls
                             ],
                         })
-
                         confirmacion = None
                         for tool_call in mensaje.tool_calls:
                             nombre_fn = tool_call.function.name
