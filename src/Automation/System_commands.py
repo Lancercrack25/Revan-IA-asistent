@@ -1,3 +1,6 @@
+import re
+import time
+from src.Services.os_service import obtener_ruta_escritorio
 import os
 import sys
 import ctypes
@@ -232,6 +235,47 @@ def crear_y_abrir_hoja_excel(nombre_archivo: str, titulo: str, datos_csv: str,
     except Exception as e:
         return f"Error al crear la hoja de cálculo: {e}"
 
+_INDICE_APPS = {"fecha": 0.0, "accesos": []}
+
+
+def _indice_accesos() -> list:
+    """Lista (nombre, ruta) de accesos directos. Se guarda 5 minutos en memoria."""
+    if _INDICE_APPS["accesos"] and time.time() - _INDICE_APPS["fecha"] < 300:
+        return _INDICE_APPS["accesos"]
+
+    accesos = []
+    # El menú Inicio se recorre completo (es pequeño)
+    for raiz in (os.path.expandvars(r"%AppData%\Microsoft\Windows\Start Menu\Programs"),
+                 r"C:\ProgramData\Microsoft\Windows\Start Menu\Programs"):
+        for carpeta, _, archivos in os.walk(raiz):
+            accesos += [(a, os.path.join(carpeta, a)) for a in archivos]
+
+    # Del Escritorio solo el primer nivel y 'Juegos': recorrerlo entero es muy lento
+    escritorio = obtener_ruta_escritorio()
+    for carpeta in (escritorio, os.path.join(escritorio, "Juegos")):
+        if os.path.isdir(carpeta):
+            accesos += [(a, os.path.join(carpeta, a)) for a in os.listdir(carpeta)]
+
+    limpios = []
+    for archivo, ruta in accesos:
+        nombre, ext = os.path.splitext(archivo.lower())
+        if ext in (".lnk", ".exe", ".url") and "uninstall" not in nombre and "desinstalar" not in nombre:
+            limpios.append((nombre, ruta))
+    _INDICE_APPS.update(fecha=time.time(), accesos=limpios)
+    return limpios
+
+
+def buscar_acceso(nombre_app: str):
+    """Ruta del acceso directo que mejor coincide con el nombre, o None."""
+    buscado = nombre_app.lower().strip()
+    if len(buscado) < 3:
+        return None
+    candidatos = [(n, r) for n, r in _indice_accesos()
+                  if re.search(rf"(?<!\w){re.escape(buscado)}(?!\w)", n)]
+    # El nombre más corto suele ser el programa principal
+    return min(candidatos, key=lambda c: len(c[0]))[1] if candidatos else None
+
+
 def lanzar_aplicacion_usuario(nombre_app: str) -> str:
     """Lanza aplicaciones populares, accesos directos o ejecutables de Windows."""
     if isinstance(nombre_app, dict):
@@ -277,21 +321,10 @@ def lanzar_aplicacion_usuario(nombre_app: str) -> str:
             os.startfile("xbox:")
             return "Iniciando xbox, Señor."
 
-        rutas_menu_inicio = [
-            os.path.expanduser("~\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs"),
-            "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs",
-            os.path.join(os.path.expanduser("~"), "Desktop")
-        ]
-
-        for ruta in rutas_menu_inicio:
-            if os.path.exists(ruta):
-                for root, _, files in os.walk(ruta):
-                    for file in files:
-                        if (nombre_clean in file.lower() and file.lower().endswith((".lnk", ".exe"))
-                                and "uninstall" not in file.lower() and "desinstalar" not in file.lower()):
-                            ruta_completa = os.path.join(root, file)
-                            os.startfile(ruta_completa)
-                            return f"Ejecutando {nombre} desde su sistema, Señor."
+        ruta = buscar_acceso(nombre_clean)
+        if ruta:
+            os.startfile(ruta)
+            return f"Ejecutando {nombre} desde su sistema, Señor."
         # Nunca se ejecuta el texto recibido tal cual: podría ser una ruta o una URL
         return f"No se encontró la aplicación {nombre} en el equipo, Señor."
 
@@ -299,9 +332,6 @@ def lanzar_aplicacion_usuario(nombre_app: str) -> str:
         return f"Error al lanzar la aplicación {nombre}: {e}"
 
 def lanzar_videojuego(nombre_juego: str) -> str:
-    """
-    Lanza un videojuego específico (ej: Minecraft, GTA, Valorant).
-    """
     try:
         nombre_juego = sanitizar_o_rechazar(nombre_juego, contexto="nombre de videojuego")
     except EntradaNoSeguraError as err_sanit:

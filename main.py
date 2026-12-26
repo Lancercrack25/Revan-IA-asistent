@@ -374,8 +374,9 @@ def procesar_ciclo_voz():
         en_ventana_atencion = (tiempo_actual - ultima_interaccion) < TIEMPO_ATENCION
 
         if "revan" in orden_busqueda:
-            partes = orden_minusculas.split("revan", 1)
-            orden_limpia = partes[1].strip() if len(partes) > 1 else ""
+            # Conserva la orden aunque "revan" vaya al final o lleve acento
+            orden_limpia = re.sub(r"\brev[aá]n\b", " ", orden_minusculas)
+            orden_limpia = re.sub(r"\s+", " ", orden_limpia).strip(" ,.")
             ultima_interaccion = tiempo_actual
         elif en_ventana_atencion:
             print("[MODO JARVIS]: Canal abierto. Procesando orden directa...")
@@ -447,7 +448,7 @@ def _ejecutar_orden(orden_limpia: str, orden_mostrar: str = None):
             "como estas", "hola como estas", "como estas revan", "que tal",
             "hola como estas ?", "que rollo", "que onda", "que pedo",
         ]
-        if orden_limpia_sin_acentos.strip().rstrip("?") in saludos_basicos:
+        if " ".join(p for p in re.findall(r"[a-z]+", orden_limpia_sin_acentos) if p != "revan") in saludos_basicos:
             print("Saludo común detectado. Respondiendo localmente sin gastar tokens.")
             _hablar_y_mostrar(f"Sistemas nominales y en línea, {titulo}. ¿En qué puedo ayudarle hoy?")
             return

@@ -53,6 +53,8 @@ from src.Phone.whatsapp_service import preparar_envio_inteligente, procesar_conf
 from src.Security.rate_limiter import permitir_accion
 from src.Security.confirmation import GestorConfirmacion
 from src.Core.text_utils import limpiar_texto_para_voz
+from src.Core.skills_loader import skills_para
+from src.Automation.System_commands import buscar_acceso
 from src.Services.research_service import buscar_y_resumir_tema
 from src.Emails.email_control import contar_correos_sin_leer, leer_ultimos_correos
 from src.Security.proteccion_contenido import envolver_contenido_externo
@@ -1071,9 +1073,8 @@ class NimClient:
 
     def _llamar_llm(self, kwargs: dict):
         """Llama al modelo principal y, si falla, al de respaldo."""
-        modelos = [self.modelo]
-        if self.modelo != self._MODELO_RESPALDO:
-            modelos.append(self._MODELO_RESPALDO)
+        # Primero el modelo que sí responde; el configurado queda de respaldo
+        modelos = list(dict.fromkeys([self._MODELO_RESPALDO, self.modelo]))
 
         ultimo_error = None
         for modelo in modelos:
@@ -1082,7 +1083,7 @@ class NimClient:
             if "nemotron" in modelo.lower():
                 llamada["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
             try:
-                cliente = self.client.with_options(timeout=20.0, max_retries=1)
+                cliente = self.client.with_options(timeout=12.0, max_retries=0)
                 respuesta = cliente.chat.completions.create(**llamada)
                 if not respuesta.choices:
                     raise RuntimeError("el modelo devolvió una respuesta vacía")
@@ -1140,6 +1141,18 @@ class NimClient:
         def hacer(herramienta, **args):
             return self._ejecutar_herramienta(herramienta, args)
 
+        # --- Imágenes y código: directo a su módulo, sin consultar antes al modelo ---
+        m = re.fullmatch(
+            r"(?:crea|genera|haz|hazme|dibuja|cr[eé]ame|gen[eé]rame)\s+(?:una?\s+)?"
+            r"(?:imagen|dibujo|ilustraci[oó]n)\s+(?:de\s+|sobre\s+)?(.+)", t, re.I)
+        if m:
+            return hacer("generar_imagen_ia", prompt=m.group(1))
+        m = re.fullmatch(
+            r"(?:programa|programame|prográmame|crea|genera|haz|hazme|escribe)\s+"
+            r"(?:(?:un|el)\s+)?(?:programa|script|c[oó]digo)\s+.+", t, re.I)
+        if m:
+            return hacer("generar_y_ejecutar_codigo", descripcion_tarea=t)
+
         # --- YouTube ---
         if re.fullmatch(rf"{abrir}\s+(?:el\s+)?youtube", t, re.I):
             webbrowser.open("https://www.youtube.com")
@@ -1183,6 +1196,9 @@ class NimClient:
                 return hacer("abrir_aplicacion", nombre=clave)
             if es_juego_conocido(objetivo):
                 return hacer("lanzar_videojuego", nombre_juego=objetivo)
+            # Cualquier otra app instalada: se abre sin preguntar al modelo
+            if buscar_acceso(objetivo):
+                return hacer("abrir_aplicacion", nombre=objetivo)
 
         return None
 
@@ -1226,10 +1242,18 @@ class NimClient:
 
             indice_inicio_turno = len(self.historial)
             ejecutadas = []  # herramientas ya ejecutadas en este turno
-            recuerdos = self._recuerdos_para(texto_usuario)
+            # Recuerdos + skills: contexto extra solo para este turno
+            recuerdos = "\n\n".join(filter(None, [
+                # La memoria cuesta una consulta extra: solo si habla del pasado
+                self._recuerdos_para(texto_usuario)
+                if re.search(r"recuerd|acuerd|te dije|ayer|antes|la otra vez|\bmis?\b", texto_usuario, re.I)
+                else "",
+                skills_para(texto_usuario, "asistente"),
+            ]))
             self.historial.append({"role": "user", "content": texto_usuario + nota_ctx})
 
             try:
+                # Bucle Agéntico ReAct: permite encadenar hasta 5 herramientas en un mismo turno
                 for _ in range(5):
                     mensajes = list(self.historial)
                     if recuerdos:
@@ -1262,6 +1286,7 @@ class NimClient:
                                 for tc in mensaje.tool_calls
                             ],
                         })
+
                         confirmacion = None
                         for tool_call in mensaje.tool_calls:
                             nombre_fn = tool_call.function.name

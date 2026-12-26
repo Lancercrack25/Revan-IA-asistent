@@ -16,7 +16,7 @@ class MicrophoneClient(IVoiceInput):
     def __init__(self):
         self.reconocedor = sr.Recognizer()
         self.reconocedor.dynamic_energy_threshold = True
-        self.reconocedor.pause_threshold = 1.3 
+        self.reconocedor.pause_threshold = 0.8 
         # Segundos mínimos de silencio que deben ocurrir tras una frase para validarla
         self.reconocedor.non_speaking_duration = 0.6 
         self.calibrado = False  # Bandera para calibrar solo una vez
