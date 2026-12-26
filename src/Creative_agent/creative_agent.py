@@ -15,7 +15,10 @@ _MODELO_POR_DEFECTO = "meta/llama-3.3-70b-instruct"
 
 TIMEOUT_CHAT_CREATIVO = float(os.getenv("CREATIVE_CHAT_TIMEOUT", "14.0"))
 TIMEOUT_IMAGEN_NVIDIA = float(os.getenv("CREATIVE_IMG_TIMEOUT", "12.0"))
-TIMEOUT_IMAGEN_FALLBACK = float(os.getenv("CREATIVE_FALLBACK_TIMEOUT", "12.0"))
+TIMEOUT_IMAGEN_FALLBACK = float(os.getenv("CREATIVE_FALLBACK_TIMEOUT", "30.0"))
+
+# Si NVIDIA falla al crear una imagen, se usa el respaldo durante 10 minutos
+_nvidia_imagen_fallo = 0.0
 
 
 def _leer_config_creativa() -> dict:
@@ -159,8 +162,9 @@ def generar_imagen(prompt_imagen: str, api_key: str = None) -> str:
     metodo_usado = ""
     error_nvidia = ""
 
-    # Intento 1: NVIDIA NIM
-    if api_key:
+    # Intento 1: NVIDIA NIM (se omite si falló hace poco)
+    global _nvidia_imagen_fallo
+    if api_key and time.time() - _nvidia_imagen_fallo > 600:
         try:
             image_b64 = _generar_imagen_nvidia(prompt_limpio, api_key)
             decoded = base64.b64decode(image_b64)
@@ -171,6 +175,7 @@ def generar_imagen(prompt_imagen: str, api_key: str = None) -> str:
                 error_nvidia = "Respuesta base64 vacía o corrupta"
         except Exception as e:
             error_nvidia = str(e)
+            _nvidia_imagen_fallo = time.time()
             registrar_evento(
                 modulo="creative_agent",
                 accion="generar_imagen_nvidia_failed",
