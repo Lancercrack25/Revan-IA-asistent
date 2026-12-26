@@ -336,5 +336,4 @@ def generar_avatar_verdadera_forma(estilo: str = "", api_key: str = None) -> str
 
     with open(ruta_avatar, "wb") as f:
         f.write(contenido_bytes)
-
     return f"/static/revan_true_form.png?v={int(time.time())}"
